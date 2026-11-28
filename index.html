@@ -240,42 +240,65 @@ input[type=range]{width:100%;accent-color:var(--purple)}
 <div id="toast" class="toast hidden" role="status" aria-live="polite">
 </div>
 <div id="player" class="player hidden">
-<div class="playerin">
-<div class="now">
-<img id="playerCover" alt="Cover artwork">
-<div style="min-width:0">
-<strong id="playerTitle">Choose a song</strong>
-<small id="playerArtist">SEQUENCE LIZ MUSIC</small>
-</div>
-<button class="icon" id="playerLike" type="button" aria-label="Favourite current song">♡</button>
-</div>
-<div class="controls">
-<div class="row">
-<button class="icon" id="prevBtn" type="button">|◀</button>
-<button class="play" id="playBtn" type="button">▶</button>
-<button class="icon" id="nextBtn" type="button">▶|</button>
-<button class="icon" id="repeatBtn" type="button">↻</button>
+  <div class="playerin">
+
+    <div class="now">
+      <img id="playerCover" alt="Cover artwork">
+
+      <div class="track-info">
+        <strong id="playerTitle">Choose a song</strong>
+        <small id="playerArtist">SEQUENCE LIZ MUSIC</small>
+      </div>
+
+      <button class="icon" id="playerLike" type="button"
+        aria-label="Favourite current song">♡</button>
+    </div>
+
+    <div class="controls">
+      <div class="row">
+        <button class="icon" id="prevBtn" type="button">|◀</button>
+        <button class="play" id="playBtn" type="button">▶</button>
+        <button class="icon" id="nextBtn" type="button">▶|</button>
+        <button class="icon" id="repeatBtn" type="button">↻</button>
+      </div>
+
+      <div class="seek">
+        <span id="currentTime">0:00</span>
+        <input id="seekBar" type="range" min="0" max="100"
+          value="0" aria-label="Seek song">
+        <span id="duration">0:00</span>
+      </div>
+    </div>
+
+    <div class="player-actions">
+      <button class="icon" id="lyricsBtn" type="button">Lyrics</button>
+      <button class="icon" id="playerMenuBtn" type="button">⋮</button>
+      <button class="icon" id="closePlayerBtn" type="button">✕</button>
+    </div>
+
   </div>
-<div class="seek">
-<span id="currentTime">0:00</span>
-<input id="seekBar" type="range" min="0" max="100" value="0" aria-label="Seek song">
-<span id="duration">0:00</span>
-</div>
-</div>
-<div class="extra">
-<select id="speedSelect" aria-label="Playback speed">
-<option value="1">1×</option>
-<option value="1.25">1.25×</option>
-<option value="1.5">1.5×</option>
-<option value="2">2×</option>
-</select>
-<button class="icon" id="lyricsBtn" type="button">Lyrics</button>
-</div>
-</div>
-</div>
-<audio id="audio" preload="metadata"></audio>
-<div id="lyricsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="lyricsHeading">
- <div class="modalbox"><div class="headrow"><h2 id="lyricsHeading">Song lyrics</h2><button class="icon" id="closeLyrics" type="button">✕</button></div><pre id="lyricsText" style="white-space:pre-wrap;line-height:1.6;font:inherit"></pre></div>
+
+  <div id="playerMenu" class="player-menu hidden">
+    <h3>Player settings</h3>
+
+    <label for="speedSelect">Playback speed</label>
+    <select id="speedSelect">
+      <option value="0.5">0.5× Slow</option>
+      <option value="0.75">0.75×</option>
+      <option value="1" selected>1× Normal</option>
+      <option value="1.25">1.25×</option>
+      <option value="1.5">1.5×</option>
+      <option value="2">2× Fast</option>
+    </select>
+
+    <button type="button" id="shuffleBtn">🔀 Shuffle</button>
+    <button type="button" id="nightModeBtn">🌙 Night Mode</button>
+    <button type="button" id="lightModeBtn">☀️ Light Mode</button>
+    <button type="button" id="menuLyricsBtn">🎤 Show Lyrics</button>
+    <button type="button" id="equalizerBtn">🎚 Equalizer</button>
+    <button type="button" id="sleepTimerBtn">⏰ Sleep Timer</button>
+    <button type="button" id="queueBtn">☷ Playing Queue</button>
+  </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
 </script>

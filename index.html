@@ -307,7 +307,15 @@ $("forgotBtn").addEventListener("click",async()=>{const email=$("email").value.t
 function closeMenu(){$("menuPanel").classList.add("hidden");$("menuBtn").setAttribute("aria-expanded","false");}
 $("menuBtn").addEventListener("click",e=>{e.stopPropagation();const open=$("menuPanel").classList.toggle("hidden");$("menuBtn").setAttribute("aria-expanded",String(!open));});document.addEventListener("click",e=>{if(!$("menuPanel").contains(e.target)&&e.target!==$("menuBtn"))closeMenu();});
 $("searchTop").addEventListener("click",()=>openPage("discover"));
-function coverUrl(path){if(!path||!db)return fallbackCover;const{data}=db.storage.from("track-covers").getPublicUrl(path);return data?.publicUrl||fallbackCover;}
+function coverUrl(path){
+  if(!path||!db)return fallbackCover;
+
+  const cleanPath=String(path).replace(/^\/+/,"");
+
+  const {data}=db.storage.from("music").getPublicUrl(cleanPath);
+
+  return data?.publicUrl||fallbackCover;
+}
 async function audioUrl(path){if(!path||!db)return null;const{data,error}=await db.storage.from("music").createSignedUrl(path,3600);if(error){console.error(error);return null;}return data?.signedUrl||null;}
 async function ensureProfile(){if(!currentUser)return;const display=currentUser.user_metadata?.display_name||currentUser.email?.split("@")[0]||"Member";const accountType=["artist","creator"].includes(currentUser.user_metadata?.role)?"artist":"listener";const{error}=await db.from("slm_profiles").upsert({id:currentUser.id,display_name:display,account_type:accountType},{onConflict:"id"});if(error)throw error;await loadCurrentProfile();}
 async function loadCurrentProfile(){if(!currentUser)return;try{const{data,error}=await db.from("slm_profiles").select("id,display_name,avatar_url,account_type").eq("id",currentUser.id).maybeSingle();if(error)throw error;currentProfile=data||{};}catch(e){console.warn("Profile avatar could not be loaded. Check slm_profiles.avatar_url:",e.message);currentProfile={display_name:currentUser.user_metadata?.display_name||"",avatar_url:null};}if($("topAvatar"))$("topAvatar").src=currentProfile.avatar_url||fallbackCover;}

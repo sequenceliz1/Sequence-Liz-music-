@@ -373,4 +373,155 @@ async function signup(name,email,password,role){const{data,error}=await db.auth.
 let recoveryMode=false;
 $("authForm").addEventListener("submit",async e=>{
  e.preventDefault();
-  
+ if(!db){authMessage("Account service is not ready. Check your connection and reload.");return;}
+ const btn=authMode==="signup"?$("signupBtn"):$("loginBtn");
+ const old=btn.textContent;
+ btn.disabled=true;btn.textContent="Please wait…";
+ try{
+  const email=$("email").value.trim();
+  const password=$("password").value;
+  if(recoveryMode){
+   if(password.length<6)throw new Error("Use at least 6 characters for your new password.");
+   const {error}=await db.auth.updateUser({password});
+   if(error)throw error;
+   recoveryMode=false;
+   history.replaceState(null,"",window.location.pathname+window.location.search);
+   $("authHeading").textContent="Welcome back";
+   setAuthMode("login");
+   authMessage("Password updated successfully. You can now log in.");
+   $("password").value="";
+   return;
+  }
+  if(authMode==="signup"){
+   const name=$("username").value.trim();
+   if(!name)throw new Error("Enter your display name.");
+   if(!$("agreeTerms").checked)throw new Error("Please agree to the Terms & Conditions before creating an account.");
+   if(password.length<6)throw new Error("Your password must contain at least 6 characters.");
+   await signup(name,email,password,$("role").value);
+  }else{
+   await login(email,password);
+   const {data,error}=await db.auth.getSession();
+   if(error)throw error;
+   if(data.session)await startApplication(data.session);
+  }
+ }catch(err){console.error("Authentication:",err);authMessage(err.message||"Authentication failed. Please try again.");}
+ finally{btn.disabled=false;btn.textContent=old;}
+});
+$("forgotBtn").addEventListener("click",async()=>{const email=$("email").value.trim();if(!email){authMessage("Enter your email address first.");return;}$("forgotBtn").disabled=true;try{const{error}=await db.auth.resetPasswordForEmail(email,{redirectTo:SITE_URL});if(error)throw error;authMessage("If the account exists, a reset email has been sent. Check Inbox and Spam.");}catch(e){authMessage(e.message);}finally{$("forgotBtn").disabled=false;}});
+function closeMenu(){$("menuPanel").classList.add("hidden");$("menuBtn").setAttribute("aria-expanded","false");}
+$("menuBtn").addEventListener("click",e=>{e.stopPropagation();const open=$("menuPanel").classList.toggle("hidden");$("menuBtn").setAttribute("aria-expanded",String(!open));});document.addEventListener("click",e=>{if(!$("menuPanel").contains(e.target)&&e.target!==$("menuBtn"))closeMenu();});
+$("searchTop").addEventListener("click",()=>openPage("discover"));
+function coverUrl(path){
+  if(!path||!db)return fallbackCover;
+
+  const cleanPath=String(path).replace(/^\/+/,"");
+
+  const {data}=db.storage.from("music").getPublicUrl(cleanPath);
+
+  return data?.publicUrl||fallbackCover;
+}
+async function audioUrl(path){if(!path||!db)return null;const{data,error}=await db.storage.from("music").createSignedUrl(path,3600);if(error){console.error(error);return null;}return data?.signedUrl||null;}
+async function ensureProfile(){if(!currentUser)return;const display=currentUser.user_metadata?.display_name||currentUser.email?.split("@")[0]||"Member";const accountType=["artist","creator"].includes(currentUser.user_metadata?.role)?"artist":"listener";const{error}=await db.from("slm_profiles").upsert({id:currentUser.id,display_name:display,account_type:accountType},{onConflict:"id"});if(error)throw error;await loadCurrentProfile();}
+async function loadCurrentProfile(){if(!currentUser)return;try{const{data,error}=await db.from("slm_profiles").select("id,display_name,avatar_url,account_type").eq("id",currentUser.id).maybeSingle();if(error)throw error;currentProfile=data||{};}catch(e){console.warn("Profile avatar could not be loaded. Check slm_profiles.avatar_url:",e.message);currentProfile={display_name:currentUser.user_metadata?.display_name||"",avatar_url:null};}if($("topAvatar"))$("topAvatar").src=currentProfile.avatar_url||fallbackCover;}
+async function loadTracks(){
+  if(!db)return;
+
+  const combined=[];
+  const seen=new Set();
+
+  // Load previously uploaded approved songs.
+  try{
+    const {data,error}=await db
+      .from("tracks")
+      .select("*")
+      .order("created_at",{ascending:false})
+      .limit(150);
+
+    if(error)throw error;
+
+    (data||[]).forEach(t=>{
+      const status=String(t.status||"").toLowerCase();
+
+      if(!["approved","published"].includes(status))return;
+
+      if(seen.has(t.id))return;
+      seen.add(t.id);
+      combined.push(t);
+    });
+  }catch(e){
+    console.warn("Original tracks:",e.message);
+  }
+
+  // Load songs from the new system.
+  try{
+    const {data,error}=await db
+      .from("slm_tracks")
+      .select("*")
+      .order("created_at",{ascending:false})
+      .limit(150);
+
+    if(error)throw error;
+
+    (data||[]).forEach(t=>{
+      if(String(t.status||"").toLowerCase()!=="published")return;
+
+      if(seen.has(t.id))return;
+      seen.add(t.id);
+      combined.push(t);
+    });
+  }catch(e){
+    console.warn("New tracks:",e.message);
+  }
+
+  combined.sort((a,b)=>
+    new Date(b.created_at||0)-new Date(a.created_at||0)
+  );
+
+  tracks=combined;
+
+  const ids=[...new Set(
+    tracks.map(t=>t.artist_id).filter(Boolean)
+  )];
+
+  artistProfiles={};
+
+  if(ids.length){
+    try{
+      const pr=await db
+        .from("slm_profiles")
+        .select("id,display_name,avatar_url")
+        .in("id",ids);
+
+      if(!pr.error){
+        for(const p of pr.data||[]){
+          artistProfiles[p.id]=p;
+        }
+      }
+    }catch(e){
+      console.warn("Artist profiles:",e.message);
+    }
+  }
+
+  console.log("Music catalogue loaded:",tracks.length);
+}
+function trackGenre(t){return String(t.genre||t.category||t.music_genre||t.description||"").toLowerCase();}
+function filteredTracks(){if(activeGenre==="All")return tracks;const g=activeGenre.toLowerCase();return tracks.filter(t=>trackGenre(t).includes(g)||(g==="afrobeat"&&trackGenre(t).includes("afro"))||(g==="gospel"&&/worship|christian/.test(trackGenre(t))));}
+ function songCard(t){const i=tracks.indexOf(t),profile=artistProfiles[t.artist_id]||{},avatar=profile.avatar_url||fallbackCover;return `<article class="song"><img src="${safe(coverUrl(t.cover_path))}" onerror="this.onerror=null;this.src='${fallbackCover}'" alt="Cover artwork"><h3>${safe(t.title||"Untitled")}</h3><div class="artist-line"><img src="${safe(avatar)}" onerror="this.src='${fallbackCover}'" alt="Artist avatar"><span>${safe(profile.display_name||t.artist_name||"Independent artist")}</span></div><p>${safe(t.genre||t.category||"Music")}</p><div class="song-actions"><button class="btn" data-play="${i}" type="button">▶ Play</button><button class="icon" data-fav="${safe(t.id)}" type="button" aria-label="Favourite">♡</button><button class="icon" data-distribute="${safe(t.id)}" type="button">Distribute</button></div></article>`;}
+function songGrid(list){return list.length?`<div class="grid">${list.map(songCard).join("")}</div>`:`<div class="card"><h3>No approved songs in this category yet</h3><p class="muted">Songs appear here after they are uploaded, reviewed and approved. Try All Music or upload a release.</p></div>`;}
+function genreBar(){const genres=["All","Gospel","Afrobeat","Worship","Inspirational","Hip-Hop","R&B","Pop"];return `<div class="chips">${genres.map(g=>`<button type="button" class="chip ${activeGenre===g?"active":""}" data-genre="${g}">${g}</button>`).join("")}</div>`;}
+function homePage(){return `<section class="hero"><div class="eyebrow">Your sound. Your people. Your stage.</div><h1>Music that moves people. A community that grows together.</h1><p>Discover gospel, Afrobeat and more. Support artists, share your creativity and connect with SEQUENCE FAMILY.</p><button class="btn" data-go="discover" type="button">Explore music</button> <button class="btn alt" data-go="family" type="button">Enter SEQUENCE FAMILY</button></section><div class="head"><h2>Explore music by sound</h2><button class="btn alt" data-go="upload" type="button">＋ Upload music</button></div>${genreBar()}<div id="homeSongs">${songGrid(filteredTracks().slice(0,16))}</div><div class="head"><h2>Creator tools</h2></div><div class="two"><div class="card"><div class="eyebrow">CREATE</div><h3>Bring your music to life</h3><p class="muted">Upload releases, manage credits and prepare distribution requests.</p><button class="btn alt" data-go="dashboard" type="button">Artist dashboard</button></div><div class="card"><div class="eyebrow">CONNECT</div><h3>Meet SEQUENCE FAMILY</h3><p class="muted">A vertical community feed for stories, music and creativity.</p><button class="btn alt" data-go="family" type="button">Explore Family</button></div></div>`;}
+function page(title,kicker,body){return `<div class="eyebrow">${safe(kicker)}</div><h1>${safe(title)}</h1>${body}`;}
+function notice(t){return `<div class="notice">${safe(t)}</div>`;}
+function socialHeader(title){return `<header class="social-top"><div class="social-top-actions"><button class="icon" type="button" data-social-back>←</button><div><div class="brand">SEQUENCE <span>LIZ</span> MUSIC</div><div class="tiny muted">${title}</div></div></div><div class="social-top-actions"><button class="icon" type="button" data-social-page="familySettings" aria-label="Settings">⚙</button><button class="icon" type="button" data-social-page="chats" aria-label="Messages">✉</button><button class="icon" type="button" data-social-back>♫</button></div></header>`;}
+function familySessionPage(){return `<div class="social-shell">${socialHeader("SEQUENCE FAMILY • Community")}
+<nav class="social-tabs"><button class="active" data-family-tab="foryou">For You</button><button data-family-tab="following">Following</button><button data-family-tab="discover">Discover</button><button data-family-tab="upload">＋ Create</button><button data-family-tab="inbox">Inbox</button><button data-family-tab="profile">My Profile</button><button data-family-tab="settings">Settings</button></nav>
+<div class="family-layout"><section class="family-main"><form id="familyForm" class="family-create"><b>Share with SEQUENCE FAMILY</b><textarea class="field" id="familyText" rows="2" maxlength="3000" placeholder="What's happening? Add a caption, story or update…"></textarea><div class="family-create-row"><input class="field" id="familyMedia" type="file" accept="image/*,video/*"><button class="btn" type="submit">Post</button></div><p id="familyStatus" class="status"></p></form><div id="familyFeed" class="family-feed"><div class="social-empty"><h2>Welcome to SEQUENCE FAMILY</h2><p class="muted">Your community feed is loading…</p></div></div></section>
+<aside class="family-side"><div class="card"><div class="eyebrow">YOUR COMMUNITY</div><h3>SEQUENCE FAMILY</h3><p class="tiny muted">Watch, create, share and connect. Upload videos or photos, follow creators and join the conversation.</p><button class="btn" style="width:100%" data-family-tab="upload">＋ Upload a video</button></div><div class="card"><h3>Creator tools</h3><button class="nav" style="width:100%;text-align:left" data-family-tab="profile">My profile</button><button class="nav" style="width:100%;text-align:left" data-family-tab="inbox">Private inbox</button><button class="nav" style="width:100%;text-align:left" data-family-tab="settings">Community settings</button></div><div class="notice tiny">Community posts are stored in SEQUENCE FAMILY. Likes, comments, follows, LIVE and notifications require their matching secure database tables and policies before they can be activated.</div></aside></div></div>`;}
+function chatSessionPage(){return `<div class="social-shell">${socialHeader("PRIVATE CHATS • SEQUENCE MESSAGES")}
+<div class="chat-wa"><div class="chat-wa-head"><div><div class="chat-wa-brand">SEQUENCE CHAT</div><div class="tiny muted">Private conversations • Stay connected</div></div><button class="icon" type="button" data-social-page="chatSettings" aria-label="Settings">⚙</button></div>
+<nav class="chat-wa-nav"><button class="active" type="button" data-chat-view="chats">Chats</button><button type="button" data-chat-view="updates">Updates</button><button type="button" data-chat-view="communities">Communities</button><button type="button" data-chat-view="calls">Calls</button><button type="button" data-chat-view="settings">Settings</button></nav>
+<div class="chat-wa-grid"><aside class="chat-wa-list"><h2 id="chatListHeading">Chats</h2><input class="chat-wa-search" id="contactSearch" placeholder="Search members or start a chat…"><div id="contactResults"><p class="tiny muted">Search members by display name.</p></div><h3>Recent chats</h3><div id="recentChats"><p class="tiny muted">Your conversations will appear here after messaging is connected.</p></div><div class="chat-wa-note">Your private messages area is ready. Secure message delivery will be enabled after the messaging database and encryption service are connected.</div></aside>
+<section class="chat-wa-room"><div class="chat-wa-roomhead"><div class="chat-wa-avatar">✉</div><div><b id="chatTitle">SEQUENCE Private Chats</b><div class="tiny muted" id="chatSubTitle">Choose a member to start a conversation</div></div><button class="icon" type="button" data-social-page="chatSettings" style="margin-left:auto">⋮</button></div><div class="chat-wa-messages" id="chatMessages"><div class="social-empty"><h2>Your conversations</h2><p class="muted">Send text, photos, videos, documents and voice notes when secure messaging is activated.</p></div></div>
+<form class="chat-wa-compose" id="chatForm"><button class="icon" type="button" id="chatAttach" title="Attach media">＋</button><input id="chatFile" type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx" hidden><textarea class="field" id="chatInput" rows="1" placeholder="Message" required disabled></textarea><button class="icon" type="button" id="chatVoice" title="Voice message" disabled>🎙</button><button class="btn" type="submit" disabled id="chatSend">➤</button></form><p id="chatStatus" class="tiny" style="padding:0 12px 8px">Messaging is not connected yet. Messages will not be falsely marked as sent.</p></section></div></div></div>`;}
+function chatSettingsPage(){return `<div class="social-shell">${socialHeader("PRIVATE CHAT SETTINGS")}<div class="chat-wa-settings"><div class="chat-wa-profile"><div class="chat-wa-avatar">${safe((currentProfile.display_name||currentUser?.email||"S").slice(0,1).toUpperCase())}</div><div><h2>${safe(currentProfile.display_name||currentUser?.email||"SEQUENCE member")}</h2><div class="tiny muted">${safe(currentUser?.email||"")}</div><button class="btn alt" type="button" data-go="profile">Edit profile</button></div></div>
+

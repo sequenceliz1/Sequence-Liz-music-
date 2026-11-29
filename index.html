@@ -726,4 +726,451 @@ async function loadEarnings(){
 async function requestWithdrawal(e){
  e.preventDefault();
  }
- 
+ const status=$("withdrawStatus");
+ if(status)status.textContent="Withdrawal requests are not yet enabled. Secure payout processing must be configured before withdrawals can be accepted.";
+}
+
+/* Correct cover artwork storage location */
+function coverUrl(path){
+ if(!path)return "";
+ if(/^https?:\/\//i.test(path))return path;
+ const{data}=db.storage.from("track-covers").getPublicUrl(path);
+ return data?.publicUrl||"";
+}
+
+/* Artist collaborations */
+async function loadCollaborations(){
+ const box=$("collaborationResults");
+ if(!box||!currentUser)return;
+ box.innerHTML="<p>Loading collaboration information...</p>";
+ const{data,error}=await db.from("slm_track_contributors")
+  .select("*")
+  .eq("user_id",currentUser.id)
+  .limit(50);
+ if(error){
+  box.innerHTML="<p>Collaboration records are not available yet.</p>";
+  return;
+ }
+ if(!data?.length){
+  box.innerHTML="<p>No collaboration records found yet.</p>";
+  return;
+ }
+ box.innerHTML=data.map(item=>`
+  <div class="card">
+   <strong>${escapeHTML(item.track_title||"Music collaboration")}</strong>
+   <p>${escapeHTML(item.role||"Contributor")}</p>
+   <small>${escapeHTML(item.status||"Pending")}</small>
+  </div>`).join("");
+}
+
+/* Family community */
+function bindFamily(){
+ const form=$("familyPostForm");
+ if(form)form.addEventListener("submit",publishFamilyPost);
+ loadFamilyPosts();
+}
+
+async function publishFamilyPost(e){
+ e.preventDefault();
+ const message=$("familyPostText")?.value.trim()||"";
+ const file=$("familyPostFile")?.files?.[0];
+ const status=$("familyPostStatus");
+ if(!message&&!file){
+  if(status)status.textContent="Write something or select a media file first.";
+  return;
+ }
+ if(!currentUser){
+  if(status)status.textContent="Please log in first.";
+  return;
+ }
+
+ let mediaPath=null;
+
+ if(file){
+  const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+  const path=`${currentUser.id}/${Date.now()}_${safeName}`;
+  const{error:uploadError}=await db.storage.from("family-media").upload(path,file);
+  if(uploadError){
+   if(status)status.textContent=uploadError.message;
+   return;
+  }
+  mediaPath=path;
+ }
+
+ const{error}=await db.from("slm_family_posts").insert({
+  user_id:currentUser.id,
+  content:message,
+  media_path:mediaPath
+ });
+
+ if(error){
+  if(status)status.textContent="Post could not be saved: "+error.message;
+  return;
+ }
+
+ if($("familyPostText"))$("familyPostText").value="";
+ if($("familyPostFile"))$("familyPostFile").value="";
+ if(status)status.textContent="Your post was submitted.";
+ await loadFamilyPosts();
+}
+
+async function loadFamilyPosts(){
+ const box=$("familyFeed");
+ if(!box)return;
+ box.innerHTML="<p>Loading community posts...</p>";
+
+ const{data,error}=await db.from("slm_family_posts")
+  .select("*")
+  .order("created_at",{ascending:false})
+  .limit(30);
+
+ if(error){
+  box.innerHTML="<p>Community posts are not available yet. Check the database table and permissions.</p>";
+  return;
+ }
+
+ if(!data?.length){
+  box.innerHTML="<p>No community posts yet. Be the first to share something.</p>";
+  return;
+ }
+
+ box.innerHTML=data.map(post=>{
+  let media="";
+  if(post.media_path){
+   const{data:urlData}=db.storage.from("family-media").getPublicUrl(post.media_path);
+   const url=urlData?.publicUrl||"";
+   if(url)media=`<a href="${escapeHTML(url)}" target="_blank" rel="noopener">View attached media</a>`;
+  }
+  return `<article class="card">
+   <p>${escapeHTML(post.content||"")}</p>
+   ${media}
+   <small>${post.created_at?new Date(post.created_at).toLocaleString():""}</small>
+  </article>`;
+ }).join("");
+}
+
+/* Private chat: messaging remains disabled until secure chat policies are configured */
+function bindChat(){
+ const status=$("chatStatus");
+ if(status)status.textContent="Private messaging will be enabled after secure message storage and access policies are configured.";
+ const send=$("sendChatBtn");
+ if(send)send.disabled=true;
+ const input=$("chatMessage");
+ if(input)input.disabled=true;
+ loadRecentChats();
+}
+
+async function loadRecentChats(){
+ const box=$("recentChats");
+ if(!box)return;
+ box.innerHTML="<p>Chat contacts will appear here when the private messaging service is configured.</p>";
+}
+
+function bindChatSettings(){
+ const status=$("chatSettingsStatus");
+ if(status)status.textContent="Chat privacy settings will become active when secure private messaging is connected.";
+}
+
+function bindFamilySettings(){
+ const status=$("familySettingsStatus");
+ if(status)status.textContent="Community settings are displayed here. Server-side enforcement must be configured before these settings can control account access.";
+}
+
+/* AI Music Studio interface */
+function bindStudio(){
+ const tabs=document.querySelectorAll("[data-studio-tab]");
+ const panels=document.querySelectorAll("[data-studio-panel]");
+
+ tabs.forEach(tab=>{
+  tab.addEventListener("click",()=>{
+   const target=tab.dataset.studioTab;
+   tabs.forEach(item=>item.classList.toggle("active",item===tab));
+   panels.forEach(panel=>{
+    panel.hidden=panel.dataset.studioPanel!==target;
+   });
+  });
+ });
+
+ const generate=$("generateMusicBtn");
+ if(generate){
+  generate.addEventListener("click",()=>{
+   const status=$("studioStatus");
+   if(status)status.textContent="AI generation is not connected yet. The secure AI backend, provider credentials, payment checks and one-preview-per-day server limit must be configured first.";
+  });
+ }
+
+ const record=$("recordVocalBtn");
+ const stop=$("stopRecordingBtn");
+ const status=$("recordingStatus");
+
+ if(record){
+  record.addEventListener("click",async()=>{
+   try{
+    if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){
+     if(status)status.textContent="Audio recording is not supported by this browser.";
+     return;
+    }
+
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const recorder=new MediaRecorder(stream);
+    const chunks=[];
+
+    recorder.addEventListener("dataavailable",event=>{
+     if(event.data.size)chunks.push(event.data);
+    });
+
+    recorder.addEventListener("stop",()=>{
+     const blob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});
+     const url=URL.createObjectURL(blob);
+     const preview=$("vocalRecordingPreview");
+
+     if(preview){
+      preview.src=url;
+      preview.hidden=false;
+     }
+
+     stream.getTracks().forEach(track=>track.stop());
+     if(status)status.textContent="Recording ready for preview. It has not yet been uploaded.";
+    });
+
+    recorder.start();
+    window.slmRecorder=recorder;
+    if(status)status.textContent="Recording in progress...";
+    if(record)record.disabled=true;
+    if(stop)stop.disabled=false;
+
+   }catch(error){
+    if(status)status.textContent="Microphone access was not granted: "+error.message;
+   }
+  });
+ }
+
+ if(stop){
+  stop.addEventListener("click",()=>{
+   if(window.slmRecorder&&window.slmRecorder.state!=="inactive"){
+    window.slmRecorder.stop();
+   }
+   if(record)record.disabled=false;
+   stop.disabled=true;
+  });
+ }
+}
+
+/* Profile editing */
+function bindProfile(){
+ const form=$("profileForm");
+ if(form)form.addEventListener("submit",saveProfile);
+}
+
+async function searchCreditClaims(){
+ const status=$("claimSearchStatus");
+ if(status)status.textContent="Profile claiming and verification require the verification service and proof-review workflow to be connected.";
+}
+
+/* Playback controls */
+function playTrack(track){
+ if(!track||!track.audio_path)return;
+ const audio=$("audioPlayer");
+ if(!audio)return;
+
+ const{data}=db.storage.from("music").getPublicUrl(track.audio_path);
+ if(!data?.publicUrl){
+  showToast("Unable to locate this audio file.");
+  return;
+ }
+
+ audio.src=data.publicUrl;
+ audio.play().catch(()=>showToast("Tap play again to start playback."));
+ if($("nowPlayingTitle"))$("nowPlayingTitle").textContent=track.title||"Unknown track";
+ if($("nowPlayingArtist"))$("nowPlayingArtist").textContent=track.artist_name||"";
+}
+
+document.addEventListener("click",e=>{
+ const playButton=e.target.closest("[data-play-track]");
+ if(playButton){
+  const trackId=playButton.dataset.playTrack;
+  const track=(window.slmTracks||[]).find(item=>String(item.id)===String(trackId));
+  if(track)playTrack(track);
+ }
+});
+
+document.addEventListener("click",e=>{
+ const nav=e.target.closest("[data-page]");
+ if(nav){
+  e.preventDefault();
+  openPage(nav.dataset.page);
+ }
+});
+
+document.addEventListener("submit",e=>{
+ if(e.target?.id==="withdrawForm"){
+  requestWithdrawal(e);
+ }
+});
+
+/* General page controls */
+document.addEventListener("click",e=>{
+ if(e.target.closest("#logoutBtn")){
+  db.auth.signOut();
+ }
+
+ if(e.target.closest("#restartBtn")){
+  location.reload();
+ }
+
+ if(e.target.closest("#termsLink")){
+  e.preventDefault();
+  const modal=$("termsModal");
+  if(modal)modal.hidden=false;
+ }
+
+ if(e.target.closest("#closeTerms")){
+  const modal=$("termsModal");
+  if(modal)modal.hidden=true;
+ }
+
+ if(e.target.closest("#lyricsClose")){
+  const modal=$("lyricsModal");
+  if(modal)modal.hidden=true;
+ }
+});
+
+/* Player controls */
+const playerAudio=$("audioPlayer");
+
+if(playerAudio){
+ playerAudio.addEventListener("timeupdate",()=>{
+  const seek=$("seekBar");
+  if(seek&&playerAudio.duration){
+   seek.value=(playerAudio.currentTime/playerAudio.duration)*100;
+  }
+ });
+
+ playerAudio.addEventListener("ended",()=>{
+  const repeat=$("repeatBtn");
+  if(repeat?.classList.contains("active")){
+   playerAudio.currentTime=0;
+   playerAudio.play();
+  }
+ });
+}
+
+const seekBar=$("seekBar");
+if(seekBar){
+ seekBar.addEventListener("input",()=>{
+  if(playerAudio?.duration){
+   playerAudio.currentTime=(Number(seekBar.value)/100)*playerAudio.duration;
+  }
+ });
+}
+
+const speedSelect=$("speedSelect");
+if(speedSelect){
+ speedSelect.addEventListener("change",()=>{
+  if(playerAudio)playerAudio.playbackRate=Number(speedSelect.value)||1;
+ });
+}
+
+const playPauseBtn=$("playPauseBtn");
+if(playPauseBtn){
+ playPauseBtn.addEventListener("click",()=>{
+  if(!playerAudio)return;
+  if(playerAudio.paused)playerAudio.play();
+  else playerAudio.pause();
+ });
+}
+
+const repeatBtn=$("repeatBtn");
+if(repeatBtn){
+ repeatBtn.addEventListener("click",()=>{
+  repeatBtn.classList.toggle("active");
+ });
+}
+
+/* Safe application startup */
+let slmStarting=false;
+
+async function startApplication(session){
+ if(slmStarting||!session?.user)return;
+ slmStarting=true;
+
+ try{
+  currentUser=session.user;
+
+  const auth=$("authScreen");
+  const app=$("app");
+
+  if(auth)auth.style.display="none";
+  if(app)app.style.display="block";
+
+  await ensureProfile();
+  await loadCurrentProfile();
+  await loadTracks();
+
+  const adminButton=$("adminMenuItem");
+  const isOwner=session.user.app_metadata?.role==="admin";
+  if(adminButton)adminButton.hidden=!isOwner;
+
+  openPage("home");
+
+ }catch(error){
+  console.error("SEQUENCE LIZ MUSIC startup error:",error);
+  showToast("The app could not finish loading. Please refresh and try again.");
+ }finally{
+  slmStarting=false;
+ }
+}
+
+/* Authentication session check and recovery handling */
+async function initialiseApp(){
+ try{
+  const{data,error}=await db.auth.getSession();
+  if(error)throw error;
+
+  const recovery=window.location.hash.includes("type=recovery");
+
+  if(recovery){
+   const auth=$("authScreen");
+   const app=$("app");
+   if(auth)auth.style.display="block";
+   if(app)app.style.display="none";
+
+   if($("authHeading"))$("authHeading").textContent="Update your password";
+   if($("loginBtn"))$("loginBtn").textContent="Update password";
+   if($("authMessage"))$("authMessage").textContent="Enter your new password below.";
+  }else if(data.session){
+   await startApplication(data.session);
+  }
+
+  db.auth.onAuthStateChange(async(event,session)=>{
+   if(event==="PASSWORD_RECOVERY"){
+    const auth=$("authScreen");
+    const app=$("app");
+    if(auth)auth.style.display="block";
+    if(app)app.style.display="none";
+    if($("authHeading"))$("authHeading").textContent="Update your password";
+    if($("loginBtn"))$("loginBtn").textContent="Update password";
+    return;
+   }
+
+   if(event==="SIGNED_IN"&&session){
+    await startApplication(session);
+   }
+
+   if(event==="SIGNED_OUT"){
+    currentUser=null;
+    location.reload();
+   }
+  });
+
+ }catch(error){
+  console.error("Authentication startup error:",error);
+  showToast("Unable to connect to your account. Check your internet connection.");
+ }
+}
+
+initialiseApp();
+
+</script>
+</body>
+</html> 

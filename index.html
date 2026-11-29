@@ -259,4 +259,279 @@ body.social-session #content{max-width:none;width:100%;padding:0 0 24px;min-heig
 <div class="modalbox">
 <div class="headrow">
 <h2 id="termsTitle">Terms & Community Principles</h2>
-  
+ <button class="icon" id="closeTerms" type="button">✕</button>
+</div>
+<p>SEQUENCE LIZ MUSIC supports music discovery, creator publishing and community participation. Provide accurate account information, respect other people and upload only content you own or are authorised to use.</p>
+<h3>Content and rights</h3>
+<p>You retain rights you own. By uploading, you give the platform permission to host, process, stream and display your content to provide the service. Do not upload copyright material without permission, impersonate others or distribute unlawful content.</p>
+<h3>Community safety</h3>
+<p>Harassment, threats, hate, spam, manipulation, fake engagement, scams and abuse are prohibited. Content may be reviewed or removed after reports or policy checks.</p>
+<h3>Earnings and payments</h3>
+<p>Displayed earnings are estimates until verified. Payouts depend on eligible activity, actual distributable revenue, fraud checks, identity and payment verification, minimum thresholds, fees, taxes and available providers. No earning amount or stream rate is guaranteed.</p>
+<h3>AI tools and privacy</h3>
+<p>Only submit material you have permission to use. AI services may have provider terms, usage limits and payment requirements. Account, content and activity data may be processed to operate and secure the service. Protect your password.</p>
+<h3>Availability</h3>
+<p>Some features require external services and may not yet be available. These draft terms require legal review before public launch.</p>
+<button class="btn" id="closeTermsBottom" type="button">I understand</button>
+</div>
+</div>
+
+<div id="lyricsModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="lyricsHeading">
+<div class="modalbox">
+<div class="headrow">
+<h2 id="lyricsHeading">Song lyrics</h2>
+<button class="icon" id="closeLyrics" type="button" aria-label="Close lyrics">✕</button>
+</div>
+<pre id="lyricsText" style="white-space:pre-wrap;font:inherit;line-height:1.7"></pre>
+</div>
+</div>
+
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+<div id="player" class="player hidden">
+<audio id="audio" preload="metadata"></audio>
+<div class="playerin">
+<div class="now">
+<img id="playerCover" alt="Cover artwork">
+<div class="track-info">
+<strong id="playerTitle">Choose a song</strong>
+<small id="playerArtist">SEQUENCE LIZ MUSIC</small>
+</div>
+<button class="icon" id="playerLike" type="button" aria-label="Favourite current song">♡</button>
+</div>
+
+<div class="controls">
+<div class="row">
+<button class="icon" id="prevBtn" type="button">|◀</button>
+<button class="play" id="playBtn" type="button">▶</button>
+<button class="icon" id="nextBtn" type="button">▶|</button>
+<button class="icon" id="repeatBtn" type="button">↻</button>
+</div>
+<div class="seek">
+<span id="currentTime">0:00</span>
+<input id="seekBar" type="range" min="0" max="100" value="0" aria-label="Seek song">
+<span id="duration">0:00</span>
+</div>
+</div>
+
+<div class="player-actions">
+<button class="icon" id="lyricsBtn" type="button">Lyrics</button>
+<button class="icon" id="playerMenuBtn" type="button">⋮</button>
+<button class="icon" id="closePlayerBtn" type="button">✕</button>
+</div>
+</div>
+
+<div id="playerMenu" class="player-menu hidden">
+<h3>Player settings</h3>
+<label for="speedSelect">Playback speed</label>
+<select id="speedSelect">
+<option value="0.5">0.5× Slow</option>
+<option value="0.75">0.75×</option>
+<option value="1" selected>1× Normal</option>
+<option value="1.25">1.25×</option>
+<option value="1.5">1.5×</option>
+<option value="2">2× Fast</option>
+</select>
+<button type="button" id="shuffleBtn">🔀 Shuffle</button>
+<button type="button" id="nightModeBtn">🌙 Night Mode</button>
+<button type="button" id="lightModeBtn">☀️ Light Mode</button>
+<button type="button" id="menuLyricsBtn">🎤 Show Lyrics</button>
+<button type="button" id="equalizerBtn">🎚 Equalizer</button>
+<button type="button" id="sleepTimerBtn">⏰ Sleep Timer</button>
+<button type="button" id="queueBtn">☷ Playing Queue</button>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+
+const SUPABASE_URL="https://wehxrlxyqiidivvinjwj.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable__U5zTR-UcFxxiq_uAHMVzA_G5F8lWrs";
+const SITE_URL="https://sequenceliz1.github.io/Sequence-Liz-music-/";
+
+const $=id=>document.getElementById(id);
+
+let db=null,currentUser=null,tracks=[],artistProfiles={},currentProfile={},currentIndex=-1,repeat=false,authMode="login",isAdmin=false,activeGenre="All",selectedChatUser=null,selectedChatName="",selectedConversationId=null,chatPollTimer=null,mediaRecorder=null,recordedChunks=[],studioStream=null;
+
+const fallbackCover="data:image/svg+xml;charset=UTF-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect width="400" height="400" fill="#30224b"/><circle cx="200" cy="180" r="100" fill="none" stroke="white" stroke-width="8"/><circle cx="200" cy="180" r="30" fill="white"/><text x="200" y="340" font-size="23" text-anchor="middle" fill="white">SEQUENCE LIZ</text></svg>');
+
+function safe(v=""){
+return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+function toast(m){
+$("toast").textContent=m;
+$("toast").classList.remove("hidden");
+clearTimeout(toast.timer);
+toast.timer=setTimeout(()=>$("toast").classList.add("hidden"),3200);
+}
+
+function fmt(n){
+return Number.isFinite(n)&&n>=0
+?Math.floor(n/60)+":"+String(Math.floor(n%60)).padStart(2,"0")
+:"0:00";
+}
+
+function authMessage(m){
+$("authMessage").textContent=m;
+}
+
+function showAuth(){
+$("authScreen").classList.remove("hidden");
+$("app").classList.add("hidden");
+$("player").classList.add("hidden");
+}
+
+function showApp(){
+$("authScreen").classList.add("hidden");
+$("app").classList.remove("hidden");
+$("player").classList.remove("hidden");
+$("welcomeUser").textContent=currentUser?.user_metadata?.display_name||currentUser?.email||"";
+if($("topAvatar"))$("topAvatar").src=currentProfile.avatar_url||fallbackCover;
+}
+
+function setAuthMode(mode){
+authMode=mode;
+const s=mode==="signup";
+$("signupFields").classList.toggle("hidden",!s);
+$("termsCheck").classList.toggle("hidden",!s);
+$("loginBtn").classList.toggle("hidden",s);
+$("signupBtn").classList.toggle("hidden",!s);
+$("forgotBtn").classList.toggle("hidden",s);
+$("authHeading").textContent=s?"Create your SEQUENCE account":"Welcome back";
+$("loginTab").classList.toggle("alt",s);
+$("signupTab").classList.toggle("alt",!s);
+authMessage("");
+}
+
+function openTerms(){
+$("termsModal").classList.remove("hidden");
+}
+
+function closeTerms(){
+$("termsModal").classList.add("hidden");
+}
+
+$("loginTab").addEventListener("click",()=>setAuthMode("login"));
+$("signupTab").addEventListener("click",()=>setAuthMode("signup"));
+
+$("togglePassword").addEventListener("click",()=>{
+const p=$("password"),show=p.type==="password";
+p.type=show?"text":"password";
+$("togglePassword").textContent=show?"Hide":"Show";
+$("togglePassword").setAttribute("aria-label",show?"Hide password":"Show password");
+});
+
+$("termsLink").addEventListener("click",e=>{
+e.preventDefault();
+openTerms();
+});
+
+$("termsMenu").addEventListener("click",openTerms);
+$("closeTerms").addEventListener("click",closeTerms);
+$("closeTermsBottom").addEventListener("click",closeTerms);
+
+$("termsModal").addEventListener("click",e=>{
+if(e.target===$("termsModal"))closeTerms();
+});
+
+document.addEventListener("keydown",e=>{
+if(e.key==="Escape"){
+closeTerms();
+closeMenu();
+}
+});
+
+function initSupabase(){
+if(!window.supabase?.createClient){
+authMessage("Account service did not load. Check your connection and reload.");
+return false;
+}
+try{
+db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+return true;
+}catch(e){
+authMessage("Could not start account service: "+e.message);
+return false;
+}
+}
+
+async function login(email,password){
+const{error}=await db.auth.signInWithPassword({email,password});
+if(error)throw error;
+}
+
+async function signup(name,email,password,role){
+const{data,error}=await db.auth.signUp({
+email,password,
+options:{
+emailRedirectTo:SITE_URL,
+data:{display_name:name,role}
+}
+});
+if(error)throw error;
+if(!data.session)authMessage("Account created. Check your email, including Spam, to confirm before logging in.");
+else toast("Account created.");
+}
+
+let recoveryMode=false;
+
+$("authForm").addEventListener("submit",async e=>{
+e.preventDefault();
+
+if(!db){
+authMessage("Account service is not ready. Check your connection and reload.");
+return;
+}
+
+const btn=authMode==="signup"?$("signupBtn"):$("loginBtn");
+const old=btn.textContent;
+
+btn.disabled=true;
+btn.textContent="Please wait…";
+
+try{
+const email=$("email").value.trim();
+const password=$("password").value;
+
+if(recoveryMode){
+if(password.length<6)throw new Error("Use at least 6 characters for your new password.");
+
+const {error}=await db.auth.updateUser({password});
+if(error)throw error;
+
+recoveryMode=false;
+history.replaceState(null,"",window.location.pathname+window.location.search);
+$("authHeading").textContent="Welcome back";
+setAuthMode("login");
+authMessage("Password updated successfully. You can now log in.");
+$("password").value="";
+return;
+}
+
+if(authMode==="signup"){
+const name=$("username").value.trim();
+
+if(!name)throw new Error("Enter your display name.");
+if(!$("agreeTerms").checked)throw new Error("Please agree to the Terms & Conditions before creating an account.");
+if(password.length<6)throw new Error("Your password must contain at least 6 characters.");
+
+await signup(name,email,password,$("role").value);
+
+}else{
+await login(email,password);
+const {data,error}=await db.auth.getSession();
+if(error)throw error;
+if(data.session)await startApplication(data.session);
+}
+
+}catch(err){
+console.error("Authentication:",err);
+authMessage(err.message||"Authentication failed. Please try again.");
+}
+finally{
+btn.disabled=false;
+btn.textContent=old;
+}
+}); 

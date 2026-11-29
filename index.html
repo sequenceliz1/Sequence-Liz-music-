@@ -1169,7 +1169,11 @@ async function initialiseApp(){
  }
 }
 
-initialiseApp();
+if(initSupabase()){
+ initialiseApp();
+}else{
+ authMessage("Account service could not start. Please reload the page.");
+}
 
 </script>
 </body>

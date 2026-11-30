@@ -891,16 +891,6 @@ async function loadRecentChats(){
  box.innerHTML="<p>Chat contacts will appear here when the private messaging service is configured.</p>";
 }
 
-function bindChatSettings(){
- const status=$("chatSettingsStatus");
- if(status)status.textContent="Chat privacy settings will become active when secure private messaging is connected.";
-}
-
-function bindFamilySettings(){
- const status=$("familySettingsStatus");
- if(status)status.textContent="Community settings are displayed here. Server-side enforcement must be configured before these settings can control account access.";
-}
-
 /* AI Music Studio interface */
 function bindStudio(){
  const tabs=document.querySelectorAll("[data-studio-tab]");
@@ -909,11 +899,18 @@ function bindStudio(){
  tabs.forEach(tab=>{
   tab.addEventListener("click",()=>{
    const target=tab.dataset.studioTab;
-   tabs.forEach(item=>item.classList.toggle("active",item===tab));
+
+   tabs.forEach(item=>{
+    item.classList.toggle("active",item===tab);
+   });
+
    panels.forEach(panel=>{
     panel.hidden=panel.dataset.studioPanel!==target;
    });
-  }
+
+  });
+ });
+}
 /* Playback controls */
 async function playTrack(track){
  if(!track||!track.audio_path)return;

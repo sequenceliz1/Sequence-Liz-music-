@@ -914,4 +914,247 @@ function bindStudio(){
     panel.hidden=panel.dataset.studioPanel!==target;
    });
   }
-                       
+/* Playback controls */
+async function playTrack(track){
+ if(!track||!track.audio_path)return;
+ const audio=$("audio");
+ if(!audio)return;
+ try{
+  const url=await audioUrl(track.audio_path);
+  if(!url)throw new Error("The audio file could not be opened. Check the music storage bucket and its access policies.");
+  audio.src=url;
+  audio.load();
+  currentIndex=tracks.findIndex(item=>String(item.id)===String(track.id));
+  $("playerTitle").textContent=track.title||"Unknown track";
+  $("playerArtist").textContent=track.artist_name||"";
+  $("playerCover").src=coverUrl(track.cover_path)||fallbackCover;
+  $("player").classList.remove("hidden");
+  await audio.play();
+  $("playBtn").textContent="Ⅱ";
+ }catch(err){
+  console.error("Playback:",err);
+  showToast(err.message||"Tap play again to start playback.");
+ }
+}
+
+document.addEventListener("click",e=>{
+ const playButton=e.target.closest("[data-play-track]");
+ if(playButton){
+  const trackId=playButton.dataset.playTrack;
+  const track=(window.slmTracks||[]).find(item=>String(item.id)===String(trackId));
+  if(track)playTrack(track);
+ }
+});
+
+document.addEventListener("click",e=>{
+ const nav=e.target.closest("[data-page]");
+ if(nav){
+  e.preventDefault();
+  openPage(nav.dataset.page);
+ }
+});
+
+document.addEventListener("submit",e=>{
+ if(e.target?.id==="withdrawForm"){
+  requestWithdrawal(e);
+ }
+});
+
+/* General page controls */
+document.addEventListener("click",e=>{
+ if(e.target.closest("#logoutBtn")){
+  db.auth.signOut();
+ }
+
+ if(e.target.closest("#restartBtn")){
+  location.reload();
+ }
+
+ if(e.target.closest("#termsLink")){
+  e.preventDefault();
+  const modal=$("termsModal");
+  if(modal)modal.hidden=false;
+ }
+
+ if(e.target.closest("#closeTerms")){
+  const modal=$("termsModal");
+  if(modal)modal.hidden=true;
+ }
+
+ if(e.target.closest("#lyricsClose")){
+  const modal=$("lyricsModal");
+  if(modal)modal.hidden=true;
+ }
+});
+
+/* Player controls */
+const playerAudio=$("audio");
+
+if(playerAudio){
+ playerAudio.addEventListener("play",()=>{if($("playBtn"))$("playBtn").textContent="Ⅱ";});
+ playerAudio.addEventListener("pause",()=>{if($("playBtn"))$("playBtn").textContent="▶";});
+ playerAudio.addEventListener("loadedmetadata",()=>{if($("duration"))$("duration").textContent=fmt(playerAudio.duration);});
+ playerAudio.addEventListener("timeupdate",()=>{
+  if($("currentTime"))$("currentTime").textContent=fmt(playerAudio.currentTime);
+  const seek=$("seekBar");
+  if(seek&&playerAudio.duration){
+   seek.value=(playerAudio.currentTime/playerAudio.duration)*100;
+  }
+ });
+
+ playerAudio.addEventListener("ended",()=>{
+  const repeat=$("repeatBtn");
+  if(repeat?.classList.contains("active")){
+   playerAudio.currentTime=0;
+   playerAudio.play();
+  }
+ });
+}
+
+const seekBar=$("seekBar");
+if(seekBar){
+ seekBar.addEventListener("input",()=>{
+  if(playerAudio?.duration){
+   playerAudio.currentTime=(Number(seekBar.value)/100)*playerAudio.duration;
+  }
+ });
+}
+
+const speedSelect=$("speedSelect");
+if(speedSelect){
+ speedSelect.addEventListener("change",()=>{
+  if(playerAudio)playerAudio.playbackRate=Number(speedSelect.value)||1;
+ });
+}
+
+const playPauseBtn=$("playBtn");
+if(playPauseBtn){
+ playPauseBtn.addEventListener("click",()=>{
+  if(!playerAudio)return;
+  if(playerAudio.paused)playerAudio.play();
+  else playerAudio.pause();
+ });
+}
+
+const repeatBtn=$("repeatBtn");
+if(repeatBtn){
+ repeatBtn.addEventListener("click",()=>{
+  repeatBtn.classList.toggle("active");
+ });
+}
+const playerMenuBtn=$("playerMenuBtn");
+if(playerMenuBtn)playerMenuBtn.addEventListener("click",()=>{$("playerMenu")?.classList.toggle("hidden");});
+const closePlayerBtn=$("closePlayerBtn");
+if(closePlayerBtn)closePlayerBtn.addEventListener("click",()=>{$("audio")?.pause();$("player")?.classList.add("hidden");});
+const lyricsBtn=$("lyricsBtn");
+if(lyricsBtn)lyricsBtn.addEventListener("click",()=>{
+ const track=tracks[currentIndex];
+ if(!track?.lyrics){toast("Lyrics are not available for this song.");return;}
+ $("lyricsText").textContent=track.lyrics;
+ $("lyricsModal").classList.remove("hidden");
+});
+const closeLyrics=$("closeLyrics");
+if(closeLyrics)closeLyrics.addEventListener("click",()=>$("lyricsModal").classList.add("hidden"));
+const menuLyricsBtn=$("menuLyricsBtn");
+if(menuLyricsBtn)menuLyricsBtn.addEventListener("click",()=>lyricsBtn?.click());
+const shuffleBtn=$("shuffleBtn");
+if(shuffleBtn)shuffleBtn.addEventListener("click",()=>{
+ const choices=tracks.filter(t=>t.audio_path);
+ if(choices.length)playTrack(choices[Math.floor(Math.random()*choices.length)]);
+});
+const nightModeBtn=$("nightModeBtn");
+if(nightModeBtn)nightModeBtn.addEventListener("click",()=>document.body.classList.add("night-mode"));
+const lightModeBtn=$("lightModeBtn");
+if(lightModeBtn)lightModeBtn.addEventListener("click",()=>document.body.classList.remove("night-mode"));
+
+
+/* Safe application startup */
+let slmStarting=false;
+
+async function startApplication(session){
+ if(slmStarting||!session?.user)return;
+ slmStarting=true;
+ try{
+  currentUser=session.user;
+  // Show the signed-in app immediately. Profile/music tables must not block login.
+  const auth=$("authScreen"),app=$("app");
+  if(auth){auth.style.display="";auth.classList.add("hidden");}
+  if(app){app.style.display="";app.classList.remove("hidden");}
+  if($("player"))$("player").classList.remove("hidden");
+  currentProfile={display_name:currentUser.user_metadata?.display_name||currentUser.email?.split("@")[0]||"Member",avatar_url:null,account_type:currentUser.user_metadata?.role||"listener"};
+  isAdmin=session.user.app_metadata?.role==="admin";
+  const adminButton=$("adminNav");
+  if(adminButton)adminButton.classList.toggle("hidden",!isAdmin);
+  openPage("home");
+
+  // Load optional data after the home screen is already available.
+  try{await ensureProfile();}catch(error){console.warn("Profile setup skipped:",error.message);}
+  try{await loadTracks();if($("content")&&document.querySelector('.nav.active[data-page="home"]'))openPage("home");}catch(error){console.warn("Music catalogue could not load:",error.message);}
+ }catch(error){
+  console.error("SEQUENCE LIZ MUSIC startup error:",error);
+  showToast("You are signed in, but some content could not load. Open the menu or refresh later.");
+  // Never strand a successfully authenticated user on the login screen.
+  $("authScreen")?.classList.add("hidden");
+  $("app")?.classList.remove("hidden");
+  if($("content")&&!$("content").innerHTML)openPage("home");
+ }finally{slmStarting=false;}
+}
+
+/* Authentication session check and recovery handling */
+async function initialiseApp(){
+ try{
+  const{data,error}=await db.auth.getSession();
+  if(error)throw error;
+
+  const recovery=window.location.hash.includes("type=recovery");
+
+  if(recovery){
+   recoveryMode=true;
+   const auth=$("authScreen");
+   const app=$("app");
+   if(auth)auth.style.display="block";
+   if(app)app.style.display="none";
+
+   if($("authHeading"))$("authHeading").textContent="Update your password";
+   if($("loginBtn"))$("loginBtn").textContent="Update password";
+   if($("authMessage"))$("authMessage").textContent="Enter your new password below.";
+  }else if(data.session){
+   await startApplication(data.session);
+  }
+
+  db.auth.onAuthStateChange(async(event,session)=>{
+   if(event==="PASSWORD_RECOVERY"){
+    const auth=$("authScreen");
+    const app=$("app");
+    if(auth)auth.style.display="block";
+    if(app)app.style.display="none";
+    if($("authHeading"))$("authHeading").textContent="Update your password";
+    if($("loginBtn"))$("loginBtn").textContent="Update password";
+    return;
+   }
+
+   if(event==="SIGNED_IN"&&session){
+    await startApplication(session);
+   }
+
+   if(event==="SIGNED_OUT"){
+    currentUser=null;
+    location.reload();
+   }
+  });
+
+ }catch(error){
+  console.error("Authentication startup error:",error);
+  showToast("Unable to connect to your account. Check your internet connection.");
+ }
+}
+
+if(initSupabase()){
+ initialiseApp();
+}else{
+ authMessage("Account service could not start. Please reload the page.");
+}
+
+</script>
+</body>
+</html>                       

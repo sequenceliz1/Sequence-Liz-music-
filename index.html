@@ -423,4 +423,127 @@ function coverUrl(path){
   return data?.publicUrl||fallbackCover;
 }
 async function audioUrl(path){if(!path||!db)return null;const{data,error}=await db.storage.from("music").createSignedUrl(path,3600);if(error){console.error(error);return null;}return data?.signedUrl||null;}
- 
+async function ensureProfile(){
+ if(!currentUser)return;
+ const display=currentUser.user_metadata?.display_name||currentUser.email?.split("@")[0]||"Member";
+ const accountType=["artist","creator"].includes(currentUser.user_metadata?.role)?"artist":"listener";
+ // Support both the newer slm_profiles table and the original profiles table.
+ let result=await db.from("slm_profiles").upsert({id:currentUser.id,display_name:display,account_type:accountType},{onConflict:"id"});
+ if(result.error){
+  result=await db.from("profiles").upsert({id:currentUser.id,display_name:display,role:accountType},{onConflict:"id"});
+ }
+ if(result.error)console.warn("Profile row could not be created; login will continue:",result.error.message);
+ await loadCurrentProfile();
+}
+async function loadCurrentProfile(){
+ if(!currentUser)return;
+ let profile=null;
+ try{
+  const newer=await db.from("slm_profiles").select("id,display_name,avatar_url,account_type").eq("id",currentUser.id).maybeSingle();
+  if(!newer.error&&newer.data)profile=newer.data;
+ }catch(e){console.warn("New profile lookup:",e.message);}
+ if(!profile){
+  try{
+   const legacy=await db.from("profiles").select("id,display_name,avatar_url,role").eq("id",currentUser.id).maybeSingle();
+   if(!legacy.error&&legacy.data)profile={...legacy.data,account_type:legacy.data.role||"listener"};
+  }catch(e){console.warn("Original profile lookup:",e.message);}
+ }
+ currentProfile=profile||{display_name:currentUser.user_metadata?.display_name||currentUser.email?.split("@")[0]||"Member",avatar_url:null,account_type:currentUser.user_metadata?.role||"listener"};
+ if($("topAvatar"))$("topAvatar").src=currentProfile.avatar_url||fallbackCover;
+}
+async function loadTracks(){
+  if(!db)return;
+
+  const combined=[];
+  const seen=new Set();
+
+  // Load previously uploaded approved songs.
+  try{
+    const {data,error}=await db
+      .from("tracks")
+      .select("*")
+      .order("created_at",{ascending:false})
+      .limit(150);
+
+    if(error)throw error;
+
+    (data||[]).forEach(t=>{
+      const status=String(t.status||"").toLowerCase();
+
+      if(!["approved","published"].includes(status))return;
+
+      if(seen.has(t.id))return;
+      seen.add(t.id);
+      combined.push(t);
+    });
+  }catch(e){
+    console.warn("Original tracks:",e.message);
+  }
+
+  // Load songs from the new system.
+  try{
+    const {data,error}=await db
+      .from("slm_tracks")
+      .select("*")
+      .order("created_at",{ascending:false})
+      .limit(150);
+
+    if(error)throw error;
+
+    (data||[]).forEach(t=>{
+      if(String(t.status||"").toLowerCase()!=="published")return;
+
+      if(seen.has(t.id))return;
+      seen.add(t.id);
+      combined.push(t);
+    });
+  }catch(e){
+    console.warn("New tracks:",e.message);
+  }
+
+  combined.sort((a,b)=>
+    new Date(b.created_at||0)-new Date(a.created_at||0)
+  );
+
+  tracks=combined;
+
+  const ids=[...new Set(
+    tracks.map(t=>t.artist_id).filter(Boolean)
+  )];
+
+  artistProfiles={};
+
+  if(ids.length){
+    try{
+      const pr=await db
+        .from("slm_profiles")
+        .select("id,display_name,avatar_url")
+        .in("id",ids);
+
+      if(!pr.error){
+        for(const p of pr.data||[]){
+          artistProfiles[p.id]=p;
+        }
+      }
+    }catch(e){
+      console.warn("Artist profiles:",e.message);
+    }
+  }
+
+  console.log("Music catalogue loaded:",tracks.length);
+}
+function trackGenre(t){return String(t.genre||t.category||t.music_genre||t.description||"").toLowerCase();}
+function filteredTracks(){if(activeGenre==="All")return tracks;const g=activeGenre.toLowerCase();return tracks.filter(t=>trackGenre(t).includes(g)||(g==="afrobeat"&&trackGenre(t).includes("afro"))||(g==="gospel"&&/worship|christian/.test(trackGenre(t))));}
+ function songCard(t){const i=tracks.indexOf(t),profile=artistProfiles[t.artist_id]||{},avatar=profile.avatar_url||fallbackCover;return `<article class="song"><img src="${safe(coverUrl(t.cover_path))}" onerror="this.onerror=null;this.src='${fallbackCover}'" alt="Cover artwork"><h3>${safe(t.title||"Untitled")}</h3><div class="artist-line"><img src="${safe(avatar)}" onerror="this.src='${fallbackCover}'" alt="Artist avatar"><span>${safe(profile.display_name||t.artist_name||"Independent artist")}</span></div><p>${safe(t.genre||t.category||"Music")}</p><div class="song-actions"><button class="btn" data-play="${i}" type="button">▶ Play</button><button class="icon" data-fav="${safe(t.id)}" type="button" aria-label="Favourite">♡</button><button class="icon" data-distribute="${safe(t.id)}" type="button">Distribute</button></div></article>`;}
+function songGrid(list){return list.length?`<div class="grid">${list.map(songCard).join("")}</div>`:`<div class="card"><h3>No approved songs in this category yet</h3><p class="muted">Songs appear here after they are uploaded, reviewed and approved. Try All Music or upload a release.</p></div>`;}
+function genreBar(){const genres=["All","Gospel","Afrobeat","Worship","Inspirational","Hip-Hop","R&B","Pop"];return `<div class="chips">${genres.map(g=>`<button type="button" class="chip ${activeGenre===g?"active":""}" data-genre="${g}">${g}</button>`).join("")}</div>`;}
+function homePage(){return `<section class="hero"><div class="eyebrow">Your sound. Your people. Your stage.</div><h1>Music that moves people. A community that grows together.</h1><p>Discover gospel, Afrobeat and more. Support artists, share your creativity and connect with SEQUENCE FAMILY.</p><button class="btn" data-go="discover" type="button">Explore music</button> <button class="btn alt" data-go="family" type="button">Enter SEQUENCE FAMILY</button></section><div class="head"><h2>Explore music by sound</h2><button class="btn alt" data-go="upload" type="button">＋ Upload music</button></div>${genreBar()}<div id="homeSongs">${songGrid(filteredTracks().slice(0,16))}</div><div class="head"><h2>Creator tools</h2></div><div class="two"><div class="card"><div class="eyebrow">CREATE</div><h3>Bring your music to life</h3><p class="muted">Upload releases, manage credits and prepare distribution requests.</p><button class="btn alt" data-go="dashboard" type="button">Artist dashboard</button></div><div class="card"><div class="eyebrow">CONNECT</div><h3>Meet SEQUENCE FAMILY</h3><p class="muted">A vertical community feed for stories, music and creativity.</p><button class="btn alt" data-go="family" type="button">Explore Family</button></div></div>`;}
+function page(title,kicker,body){return `<div class="eyebrow">${safe(kicker)}</div><h1>${safe(title)}</h1>${body}`;}
+function notice(t){return `<div class="notice">${safe(t)}</div>`;}
+function socialHeader(title){return `<header class="social-top"><div class="social-top-actions"><button class="icon" type="button" data-social-back>←</button><div><div class="brand">SEQUENCE <span>LIZ</span> MUSIC</div><div class="tiny muted">${title}</div></div></div><div class="social-top-actions"><button class="icon" type="button" data-social-page="familySettings" aria-label="Settings">⚙</button><button class="icon" type="button" data-social-page="chats" aria-label="Messages">✉</button><button class="icon" type="button" data-social-back>♫</button></div></header>`;}
+function familySessionPage(){return `<div class="social-shell">${socialHeader("SEQUENCE FAMILY • Community")}
+<nav class="social-tabs"><button class="active" data-family-tab="foryou">For You</button><button data-family-tab="following">Following</button><button data-family-tab="discover">Discover</button><button data-family-tab="upload">＋ Create</button><button data-family-tab="inbox">Inbox</button><button data-family-tab="profile">My Profile</button><button data-family-tab="settings">Settings</button></nav>
+<div class="family-layout"><section class="family-main"><form id="familyForm" class="family-create"><b>Share with SEQUENCE FAMILY</b><textarea class="field" id="familyText" rows="2" maxlength="3000" placeholder="What's happening? Add a caption, story or update…"></textarea><div class="family-create-row"><input class="field" id="familyMedia" type="file" accept="image/*,video/*"><button class="btn" type="submit">Post</button></div><p id="familyStatus" class="status"></p></form><div id="familyFeed" class="family-feed"><div class="social-empty"><h2>Welcome to SEQUENCE FAMILY</h2><p class="muted">Your community feed is loading…</p></div></div></section>
+<aside class="family-side"><div class="card"><div class="eyebrow">YOUR COMMUNITY</div><h3>SEQUENCE FAMILY</h3><p class="tiny muted">Watch, create, share and connect. Upload videos or photos, follow creators and join the conversation.</p><button class="btn" style="width:100%" data-family-tab="upload">＋ Upload a video</button></div><div class="card"><h3>Creator tools</h3><button class="nav" style="width:100%;text-align:left" data-family-tab="profile">My profile</button><button class="nav" style="width:100%;text-align:left" data-family-tab="inbox">Private inbox</button><button class="nav" style="width:100%;text-align:left" data-family-tab="settings">Community settings</button></div><div class="notice tiny">Community posts are stored in SEQUENCE FAMILY. Likes, comments, follows, LIVE and notifications require their matching secure database tables and policies before they can be activated.</div></aside></div></div>`;}
+function chatSessionPage(){return `<div class="social-shell">${socialHeader("PRIVATE CHATS • SEQUENCE MESSAGES")}
+

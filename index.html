@@ -459,4 +459,278 @@ document.addEventListener("click", e => {
     closeMenu();
   }
 });
+$("searchTop").addEventListener("click", () => openPage("discover"));
+$("globalBackBtn").addEventListener("click", goBack);
+async function audioUrl(path){if(!path||!db)return null;const{data,error}=await db.storage.from("music").createSignedUrl(path,3600);if(error){console.error(error);return null;}return data?.signedUrl||null;}
+async function ensureProfile(){
+ if(!currentUser)return;
+ const display=currentUser.user_metadata?.display_name||currentUser.email?.split("@")[0]||"Member";
+ const accountType=["artist","creator"].includes(currentUser.user_metadata?.role)?"artist":"listener";
+ // Support both the newer slm_profiles table and the original profiles table.
+ let result=await db.from("slm_profiles").upsert({id:currentUser.id,display_name:display,account_type:accountType},{onConflict:"id"});
+ if(result.error){
+  result=await db.from("profiles").upsert({id:currentUser.id,display_name:display,role:accountType},{onConflict:"id"});
+ }
+ if(result.error)console.warn("Profile row could not be created; login will continue:",result.error.message);
+ await loadCurrentProfile();
+}
+async function loadCurrentProfile(){
+ if(!currentUser)return;
+ let profile=null;
+ try{
+  const newer=await db.from("slm_profiles").select("id,display_name,avatar_url,account_type").eq("id",currentUser.id).maybeSingle();
+  if(!newer.error&&newer.data)profile=newer.data;
+ }catch(e){console.warn("New profile lookup:",e.message);}
+ if(!profile){
+  try{
+   let legacy=await db.from("profiles").select("id,display_name,avatar_url,role").eq("id",currentUser.id).maybeSingle();
+   if(legacy.error){
+    legacy=await db.from("profiles").select("id,display_name,profile_image_url,role").eq("id",currentUser.id).maybeSingle();
+   }
+   if(!legacy.error&&legacy.data)profile={...legacy.data,avatar_url:legacy.data.avatar_url||legacy.data.profile_image_url||null,account_type:legacy.data.role||"listener"};
+  }catch(e){console.warn("Original profile lookup:",e.message);}
+ }
+ currentProfile=profile||{display_name:currentUser.user_metadata?.display_name||currentUser.email?.split("@")[0]||"Member",avatar_url:null,account_type:currentUser.user_metadata?.role||"listener"};
+ if($("topAvatar"))$("topAvatar").src=currentProfile.avatar_url||fallbackCover;
+}
+async function loadTracks(){
+ if(!db)return;
+
+ const combined=[];
+ const seen=new Set();
+
+ // Legacy catalogue: the original God Glory release may live in this table.
+ try{
+  const {data,error}=await db.from("tracks")
+   .select("*").order("created_at",{ascending:false}).limit(250);
+  if(error)throw error;
+  (data||[]).forEach(t=>{
+   const status=String(t.status||"").toLowerCase();
+   if(!["approved","published"].includes(status))return;
+   const key=String(t.id);
+   if(seen.has(key))return;
+   seen.add(key);
+   combined.push({...t,_source_table:"tracks"});
+  });
+ }catch(e){console.warn("Legacy music catalogue could not be read:",e.message);}
+
+ // New SEQUENCE catalogue.
+ try{
+  const {data,error}=await db.from("slm_tracks")
+   .select("*").order("created_at",{ascending:false}).limit(250);
+  if(error)throw error;
+  (data||[]).forEach(t=>{
+   const status=String(t.status||"").toLowerCase();
+   if(!["approved","published"].includes(status))return;
+   const key=String(t.id);
+   if(seen.has(key))return;
+   seen.add(key);
+   combined.push({...t,_source_table:"slm_tracks"});
+  });
+ }catch(e){console.warn("SEQUENCE music catalogue could not be read:",e.message);}
+
+ combined.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0));
+ tracks=combined;
+
+ // Resolve artist names and profile pictures from both profile schemas.
+ artistProfiles={};
+ const ids=[...new Set(tracks.map(t=>t.artist_id||t.user_id).filter(Boolean))];
+ if(ids.length){
+  try{
+   const newer=await db.from("slm_profiles")
+    .select("id,display_name,avatar_url,account_type").in("id",ids);
+   if(!newer.error){
+    (newer.data||[]).forEach(p=>{artistProfiles[p.id]={...(artistProfiles[p.id]||{}),...p};});
+   }else console.warn("SEQUENCE artist profiles:",newer.error.message);
+  }catch(e){console.warn("SEQUENCE artist profiles:",e.message);}
+
+  try{
+   let legacy=await db.from("profiles")
+    .select("id,display_name,avatar_url,role").in("id",ids);
+   if(legacy.error){
+    legacy=await db.from("profiles")
+     .select("id,display_name,profile_image_url,role").in("id",ids);
+   }
+   if(!legacy.error){
+    (legacy.data||[]).forEach(p=>{
+     artistProfiles[p.id]={
+      ...(p.id?artistProfiles[p.id]||{}:{}),
+      id:p.id,
+      display_name:artistProfiles[p.id]?.display_name||p.display_name,
+      avatar_url:artistProfiles[p.id]?.avatar_url||p.avatar_url||p.profile_image_url||null,
+      account_type:artistProfiles[p.id]?.account_type||p.role||"artist"
+     };
+    });
+   }else console.warn("Legacy artist profiles:",legacy.error.message);
+  }catch(e){console.warn("Legacy artist profiles:",e.message);}
+ }
+
+ window.slmTracks=tracks;
+ console.log("Music catalogue loaded:",tracks.length,tracks.map(t=>t.title));
+}
+function trackGenre(t){return String(t.genre||t.category||t.music_genre||t.description||"").toLowerCase();}
+function filteredTracks(){if(activeGenre==="All")return tracks;const g=activeGenre.toLowerCase();return tracks.filter(t=>trackGenre(t).includes(g)||(g==="afrobeat"&&trackGenre(t).includes("afro"))||(g==="gospel"&&/worship|christian/.test(trackGenre(t))));}
+ function coverUrl(path,track){
+ if(!path||!db)return fallbackCover;
+ if(/^https?:\/\//i.test(String(path)))return String(path);
+ const clean=String(path).replace(/^\/+/,"");
+ const bucket=track?._source_table==="tracks"?"music":"track-covers";
+ const {data}=db.storage.from(bucket).getPublicUrl(clean);
+ return data?.publicUrl||fallbackCover;
+}
+function alternateCoverUrl(path,track){
+ if(!path||!db||/^https?:\/\//i.test(String(path)))return fallbackCover;
+ const clean=String(path).replace(/^\/+/,"");
+ const bucket=track?._source_table==="tracks"?"track-covers":"music";
+ const {data}=db.storage.from(bucket).getPublicUrl(clean);
+ return data?.publicUrl||fallbackCover;
+}
+function songCard(t){
+ const i=tracks.indexOf(t),profile=artistProfiles[t.artist_id||t.user_id]||{};
+ const avatar=profile.avatar_url||t.avatar_url||t.profile_image_url||fallbackCover;
+ const cover=coverUrl(t.cover_path,t);
+ const altCover=alternateCoverUrl(t.cover_path,t);
+ return `<article class="song"><img src="${safe(cover)}" data-alt-cover="${safe(altCover)}" onerror="if(this.dataset.altCover&&this.src!==this.dataset.altCover){this.src=this.dataset.altCover;this.dataset.altCover='';}else{this.onerror=null;this.src='${fallbackCover}';}" alt="Cover artwork"><h3>${safe(t.title||"Untitled")}</h3><div class="artist-line"><img src="${safe(avatar)}" onerror="this.onerror=null;this.src='${fallbackCover}'" alt="Artist avatar"><span>${safe(profile.display_name||t.artist_name||"Independent artist")}</span></div><p>${safe(t.genre||t.category||"Music")}</p><div class="song-actions"><button class="btn" data-play="${i}" type="button">▶ Play</button><button class="icon" data-fav="${safe(t.id)}" type="button" aria-label="Favourite">♡</button><button class="icon" data-distribute="${safe(t.id)}" type="button">Distribute</button></div></article>`;
+}
+function songGrid(list){return list.length?`<div class="grid">${list.map(songCard).join("")}</div>`:`<div class="card"><h3>No approved songs in this category yet</h3><p class="muted">Songs appear here after they are uploaded, reviewed and approved. Try All Music or upload a release.</p></div>`;}
+function genreBar(){const genres=["All","Gospel","Afrobeat","Worship","Inspirational","Hip-Hop","R&B","Pop"];return `<div class="chips">${genres.map(g=>`<button type="button" class="chip ${activeGenre===g?"active":""}" data-genre="${g}">${g}</button>`).join("")}</div>`;}
+function homePage(){return `<section class="hero"><div class="eyebrow">Your sound. Your people. Your stage.</div><h1>Music that moves people. A community that grows together.</h1><p>Discover gospel, Afrobeat and more. Support artists, share your creativity and connect with SEQUENCE FAMILY.</p><button class="btn" data-go="discover" type="button">Explore music</button> <button class="btn alt" data-go="family" type="button">Enter SEQUENCE FAMILY</button></section><div class="head"><h2>Explore music by sound</h2><button class="btn alt" data-go="upload" type="button">＋ Upload music</button></div>${genreBar()}<div id="homeSongs">${songGrid(filteredTracks().slice(0,16))}</div><div class="head"><h2>Creator tools</h2></div><div class="two"><div class="card"><div class="eyebrow">CREATE</div><h3>Bring your music to life</h3><p class="muted">Upload releases, manage credits and prepare distribution requests.</p><button class="btn alt" data-go="dashboard" type="button">Artist dashboard</button></div><div class="card"><div class="eyebrow">CONNECT</div><h3>Meet SEQUENCE FAMILY</h3><p class="muted">A vertical community feed for stories, music and creativity.</p><button class="btn alt" data-go="family" type="button">Explore Family</button></div></div>`;}
+function page(title,kicker,body){return `<div class="eyebrow">${safe(kicker)}</div><h1>${safe(title)}</h1>${body}`;}
+function notice(t){return `<div class="notice">${safe(t)}</div>`;}
+function socialHeader(title){return `<header class="social-top"><div class="social-top-actions"><button class="icon" type="button" data-social-back>←</button><div><div class="brand">SEQUENCE <span>LIZ</span> MUSIC</div><div class="tiny muted">${title}</div></div></div><div class="social-top-actions"><button class="icon" type="button" data-social-page="familySettings" aria-label="Settings">⚙</button><button class="icon" type="button" data-social-page="chats" aria-label="Messages">✉</button><button class="icon" type="button" data-social-back>♫</button></div></header>`;}
+function familySessionPage(){return `
+<style>
+.family-tiktok{
+  background:#08080d;
+  color:#fff;
+  min-height:100vh;
+  margin:-15px;
+  padding:12px;
+}
+.family-tiktok *{box-sizing:border-box}
+.family-tiktok .family-heading{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:12px 4px;
+}
+.family-tiktok .family-heading h2{
+  font-size:21px;
+  margin:0;
+}
+.family-tiktok .family-heading span{
+  color:#aaa;
+  font-size:12px;
+}
+.family-tiktok .family-tabs{
+  display:flex;
+  gap:20px;
+  overflow-x:auto;
+  padding:13px 5px;
+  border-bottom:1px solid #292933;
+  scrollbar-width:none;
+}
+.family-tiktok .family-tabs button{
+  background:none;
+  border:0;
+  color:#aaa;
+  font-weight:700;
+  white-space:nowrap;
+  padding:8px 2px;
+  cursor:pointer;
+}
+.family-tiktok .family-tabs button.active{
+  color:#fff;
+  border-bottom:3px solid #fe2c55;
+}
+.family-tiktok .family-create{
+  background:#171720;
+  border:1px solid #30303b;
+  border-radius:14px;
+  padding:14px;
+  margin:14px 0;
+}
+.family-tiktok .family-create textarea{
+  width:100%;
+  min-height:65px;
+  background:#101018;
+  color:#fff;
+}
+.family-tiktok .family-create-row{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-top:10px;
+}
+.family-tiktok .family-create-row input{
+  min-width:0;
+  flex:1;
+}
+.family-tiktok .family-create button{
+  background:#fe2c55;
+  color:#fff;
+  border:0;
+}
+.family-tiktok .family-feed{
+  display:flex;
+  flex-direction:column;
+  gap:18px;
+  max-width:650px;
+  margin:0 auto;
+}
+.family-tiktok .feedpost{
+  background:#14141d;
+  border:1px solid #292936;
+  border-radius:15px;
+  overflow:hidden;
+  padding:12px;
+}
+.family-tiktok .feedbody{
+  color:#fff;
+  font-size:15px;
+  line-height:1.6;
+}
+.family-tiktok .feedmedia{
+  display:block;
+  width:100%;
+  max-height:650px;
+  object-fit:contain;
+  background:#000;
+  border-radius:12px;
+  margin-top:10px;
+}
+.family-tiktok .feedactions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  margin-top:12px;
+}
+.family-tiktok .feedactions button{
+  border-radius:20px;
+}
+.family-tiktok .family-section-title{
+  font-size:13px;
+  color:#aaa;
+  margin:18px 0 8px;
+}
+.family-tiktok .family-shortcuts{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:8px;
+}
+.family-tiktok .family-shortcut{
+  background:#191923;
+  border:1px solid #30303a;
+  border-radius:12px;
+  color:#fff;
+  padding:14px 5px;
+  text-align:center;
+  font-size:12px;
+}
+.family-tiktok .family-shortcut b{
+  display:block;
+  font-size:22px;
+  margin-bottom:5px;
+ }
  

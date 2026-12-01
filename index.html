@@ -541,10 +541,232 @@ function homePage(){return `<section class="hero"><div class="eyebrow">Your soun
 function page(title,kicker,body){return `<div class="eyebrow">${safe(kicker)}</div><h1>${safe(title)}</h1>${body}`;}
 function notice(t){return `<div class="notice">${safe(t)}</div>`;}
 function socialHeader(title){return `<header class="social-top"><div class="social-top-actions"><button class="icon" type="button" data-social-back>←</button><div><div class="brand">SEQUENCE <span>LIZ</span> MUSIC</div><div class="tiny muted">${title}</div></div></div><div class="social-top-actions"><button class="icon" type="button" data-social-page="familySettings" aria-label="Settings">⚙</button><button class="icon" type="button" data-social-page="chats" aria-label="Messages">✉</button><button class="icon" type="button" data-social-back>♫</button></div></header>`;}
-function familySessionPage(){return `<div class="social-shell">${socialHeader("SEQUENCE FAMILY • Community")}
-<nav class="social-tabs"><button class="active" data-family-tab="foryou">For You</button><button data-family-tab="following">Following</button><button data-family-tab="discover">Discover</button><button data-family-tab="upload">＋ Create</button><button data-family-tab="inbox">Inbox</button><button data-family-tab="profile">My Profile</button><button data-family-tab="settings">Settings</button></nav>
-<div class="family-layout"><section class="family-main"><form id="familyForm" class="family-create"><b>Share with SEQUENCE FAMILY</b><textarea class="field" id="familyText" rows="2" maxlength="3000" placeholder="What's happening? Add a caption, story or update…"></textarea><div class="family-create-row"><input class="field" id="familyMedia" type="file" accept="image/*,video/*"><button class="btn" type="submit">Post</button></div><p id="familyStatus" class="status"></p></form><div id="familyFeed" class="family-feed"><div class="social-empty"><h2>Welcome to SEQUENCE FAMILY</h2><p class="muted">Your community feed is loading…</p></div></div></section>
-<aside class="family-side"><div class="card"><div class="eyebrow">YOUR COMMUNITY</div><h3>SEQUENCE FAMILY</h3><p class="tiny muted">Watch, create, share and connect. Upload videos or photos, follow creators and join the conversation.</p><button class="btn" style="width:100%" data-family-tab="upload">＋ Upload a video</button></div><div class="card"><h3>Creator tools</h3><button class="nav" style="width:100%;text-align:left" data-family-tab="profile">My profile</button><button class="nav" style="width:100%;text-align:left" data-family-tab="inbox">Private inbox</button><button class="nav" style="width:100%;text-align:left" data-family-tab="settings">Community settings</button></div><div class="notice tiny">Community posts are stored in SEQUENCE FAMILY. Likes, comments, follows, LIVE and notifications require their matching secure database tables and policies before they can be activated.</div></aside></div></div>`;}
+function familySessionPage(){return `
+<style>
+.family-tiktok{
+  background:#08080d;
+  color:#fff;
+  min-height:100vh;
+  margin:-15px;
+  padding:12px;
+}
+.family-tiktok *{box-sizing:border-box}
+.family-tiktok .family-heading{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:12px 4px;
+}
+.family-tiktok .family-heading h2{
+  font-size:21px;
+  margin:0;
+}
+.family-tiktok .family-heading span{
+  color:#aaa;
+  font-size:12px;
+}
+.family-tiktok .family-tabs{
+  display:flex;
+  gap:20px;
+  overflow-x:auto;
+  padding:13px 5px;
+  border-bottom:1px solid #292933;
+  scrollbar-width:none;
+}
+.family-tiktok .family-tabs button{
+  background:none;
+  border:0;
+  color:#aaa;
+  font-weight:700;
+  white-space:nowrap;
+  padding:8px 2px;
+  cursor:pointer;
+}
+.family-tiktok .family-tabs button.active{
+  color:#fff;
+  border-bottom:3px solid #fe2c55;
+}
+.family-tiktok .family-create{
+  background:#171720;
+  border:1px solid #30303b;
+  border-radius:14px;
+  padding:14px;
+  margin:14px 0;
+}
+.family-tiktok .family-create textarea{
+  width:100%;
+  min-height:65px;
+  background:#101018;
+  color:#fff;
+}
+.family-tiktok .family-create-row{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-top:10px;
+}
+.family-tiktok .family-create-row input{
+  min-width:0;
+  flex:1;
+}
+.family-tiktok .family-create button{
+  background:#fe2c55;
+  color:#fff;
+  border:0;
+}
+.family-tiktok .family-feed{
+  display:flex;
+  flex-direction:column;
+  gap:18px;
+  max-width:650px;
+  margin:0 auto;
+}
+.family-tiktok .feedpost{
+  background:#14141d;
+  border:1px solid #292936;
+  border-radius:15px;
+  overflow:hidden;
+  padding:12px;
+}
+.family-tiktok .feedbody{
+  color:#fff;
+  font-size:15px;
+  line-height:1.6;
+}
+.family-tiktok .feedmedia{
+  display:block;
+  width:100%;
+  max-height:650px;
+  object-fit:contain;
+  background:#000;
+  border-radius:12px;
+  margin-top:10px;
+}
+.family-tiktok .feedactions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  margin-top:12px;
+}
+.family-tiktok .feedactions button{
+  border-radius:20px;
+}
+.family-tiktok .family-section-title{
+  font-size:13px;
+  color:#aaa;
+  margin:18px 0 8px;
+}
+.family-tiktok .family-shortcuts{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:8px;
+}
+.family-tiktok .family-shortcut{
+  background:#191923;
+  border:1px solid #30303a;
+  border-radius:12px;
+  color:#fff;
+  padding:14px 5px;
+  text-align:center;
+  font-size:12px;
+}
+.family-tiktok .family-shortcut b{
+  display:block;
+  font-size:22px;
+  margin-bottom:5px;
+}
+.family-tiktok .family-note{
+  color:#999;
+  font-size:11px;
+  line-height:1.6;
+  margin:18px 4px;
+}
+@media(min-width:800px){
+  .family-tiktok .family-feed{max-width:680px}
+}
+</style>
+
+<div class="social-shell family-tiktok">
+${socialHeader("SEQUENCE FAMILY • VIDEO COMMUNITY")}
+
+<div class="family-heading">
+  <div>
+    <h2>SEQUENCE FAMILY</h2>
+    <span>Watch • Create • Connect</span>
+  </div>
+  <button class="icon" type="button" data-family-tab="settings">⚙</button>
+</div>
+
+<nav class="family-tabs">
+  <button class="active" type="button" data-family-tab="foryou">For You</button>
+  <button type="button" data-family-tab="following">Following</button>
+  <button type="button" data-family-tab="discover">Discover</button>
+  <button type="button" data-family-tab="upload">＋ Create</button>
+  <button type="button" data-family-tab="inbox">Inbox</button>
+  <button type="button" data-family-tab="profile">Profile</button>
+  <button type="button" data-family-tab="settings">Settings</button>
+</nav>
+
+<section class="family-create">
+  <h3>＋ Create a post</h3>
+  <p class="tiny muted">Share a video, photo, story or update with your community.</p>
+
+  <form id="familyForm">
+    <textarea class="field" id="familyText"
+      rows="3" maxlength="3000"
+      placeholder="What's happening in your world?"></textarea>
+
+    <div class="family-create-row">
+      <input class="field" id="familyMedia"
+        type="file" accept="image/*,video/*">
+      <button class="btn" type="submit">＋ Publish</button>
+    </div>
+
+    <p id="familyStatus" class="status"></p>
+  </form>
+</section>
+
+<div class="family-section-title">YOUR FAMILY COMMUNITY</div>
+
+<div class="family-shortcuts">
+  <button class="family-shortcut" type="button" data-family-tab="discover">
+    <b>🔥</b>Discover
+  </button>
+  <button class="family-shortcut" type="button" data-family-tab="following">
+    <b>👥</b>Following
+  </button>
+  <button class="family-shortcut" type="button" data-family-tab="inbox">
+    <b>✉</b>Messages
+  </button>
+  <button class="family-shortcut" type="button" data-family-tab="upload">
+    <b>🎬</b>Create video
+  </button>
+  <button class="family-shortcut" type="button" data-family-tab="profile">
+    <b>👤</b>My profile
+  </button>
+  <button class="family-shortcut" type="button" data-family-tab="settings">
+    <b>⚙</b>Settings
+  </button>
+</div>
+
+<div class="family-section-title">COMMUNITY VIDEOS & POSTS</div>
+
+<div id="familyFeed" class="family-feed">
+  <div class="social-empty">
+    <h2>Welcome to SEQUENCE FAMILY</h2>
+    <p class="muted">Your community videos and posts will appear here.</p>
+  </div>
+</div>
+
+<p class="family-note">
+SEQUENCE FAMILY is your place to share creativity, discover creators
+and connect with people. Video uploads use the existing Family posting
+system. Likes, comments, following, LIVE streaming and notifications
+still require their respective backend connections.
+</p>
+
+</div>`;}
 function chatSessionPage(){return `<div class="social-shell">${socialHeader("PRIVATE CHATS • SEQUENCE MESSAGES")}
 <div class="chat-wa"><div class="chat-wa-head"><div><div class="chat-wa-brand">SEQUENCE CHAT</div><div class="tiny muted">Private conversations • Stay connected</div></div><button class="icon" type="button" data-social-page="chatSettings" aria-label="Settings">⚙</button></div>
 <nav class="chat-wa-nav"><button class="active" type="button" data-chat-view="chats">Chats</button><button type="button" data-chat-view="updates">Updates</button><button type="button" data-chat-view="communities">Communities</button><button type="button" data-chat-view="calls">Calls</button><button type="button" data-chat-view="settings">Settings</button></nav>

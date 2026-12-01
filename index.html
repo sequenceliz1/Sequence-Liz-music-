@@ -785,27 +785,55 @@ function familySettingsPage(){return `<div class="social-shell">${socialHeader("
 let slmPageHistory = [];
 let slmCurrentPage = "home";
 
-function goBack(){
-  const previousPage = slmPageHistory.pop();
-
-  if(previousPage){
-    openPage(previousPage, false);
-  }else{
-    openPage("home", false);
+function updateGlobalBackButton(){
+  const button = $("globalBackBtn");
+  if(button){
+    button.hidden = slmPageHistory.length === 0;
   }
+}
+
+function setMenuOpen(open){
+  const panel = $("menuPanel");
+  const button = $("menuBtn");
+
+  if(!panel || !button)return;
+
+  panel.classList.toggle("hidden", !open);
+  button.setAttribute("aria-expanded", String(open));
+}
+
+function goBack(){
+  const previous = slmPageHistory.pop();
+
+  if(!previous){
+    openPage("home", false);
+    setMenuOpen(false);
+    updateGlobalBackButton();
+    return;
+  }
+
+  openPage(previous.page, false);
+  setMenuOpen(!!previous.menuOpen);
+  updateGlobalBackButton();
 }
 
 function openPage(name, addToHistory = true){
 
-  if(addToHistory && slmCurrentPage !== name){
-    slmPageHistory.push(slmCurrentPage);
+  const menuWasOpen = $("menuPanel") &&
+    !$("menuPanel").classList.contains("hidden");
+
+  if(addToHistory && (slmCurrentPage !== name || menuWasOpen)){
+    slmPageHistory.push({
+      page: slmCurrentPage,
+      menuOpen: menuWasOpen
+    });
   }
 
   slmCurrentPage = name;
 
   document.body.classList.remove("social-session");
 
-  closeMenu();
+  closeMenu(true);
 
   let h = "";
 

@@ -865,7 +865,17 @@ case"help":h=page("Help & Support","We are here to help",`<div class="card"><p>D
 case"admin":h=page("Super Admin Dashboard","Owner-only platform overview",`${notice("This dashboard reads platform records. Payment execution, royalty edits and withdrawal approval must use audited server-side functions; this browser page cannot safely transfer money.")}<div class="head"><h2>Platform monitoring</h2><button class="btn alt" id="adminRefresh" type="button">Refresh</button></div><div class="stats"><div class="card stat">Members<strong id="adminMembers">—</strong></div><div class="card stat">Tracks<strong id="adminTracks">—</strong></div><div class="card stat">Family posts<strong id="adminFamily">—</strong></div><div class="card stat">Stream events<strong id="adminStreams">—</strong></div><div class="card stat">Royalty allocations<strong id="adminAllocations">—</strong></div><div class="card stat">Open withdrawals<strong id="adminPayouts">—</strong></div><div class="card stat">AI jobs<strong id="adminAiJobs">—</strong></div><div class="card stat">Distribution requests<strong id="adminDistribution">—</strong></div></div><div id="adminStatus" class="status"></div><div class="card" style="margin-top:14px"><h3>Withdrawal requests</h3><div id="adminWithdrawalRows" class="listitem">Loading…</div></div><div class="card" style="margin-top:14px"><h3>Recent royalty allocations</h3><div id="adminRoyaltyRows" class="listitem">Loading…</div></div><div class="card" style="margin-top:14px"><h3>Owner controls</h3><p class="muted">User moderation, release approval, royalty settlement, withdrawal approval, payment execution, AI provider controls and platform settings require audited server-side functions. They are not simulated here.</p></div>`);break;
 default:h=homePage();name="home";
 }
-$("content").innerHTML=h;bindPage(name);window.scrollTo({top:0,behavior:"auto"});}
+
+$("content").innerHTML = h;
+bindPage(name);
+
+window.scrollTo({
+  top: 0,
+  behavior: "auto"
+});
+
+updateGlobalBackButton();
+}
 function getFavourites(){try{return JSON.parse(localStorage.getItem("slm_favourites")||"[]");}catch{return[];}}
 function toggleFavourite(id){let a=getFavourites(),k=String(id);a=a.includes(k)?a.filter(x=>x!==k):[...a,k];localStorage.setItem("slm_favourites",JSON.stringify(a));toast(a.includes(k)?"Added to favourites":"Removed from favourites");if(document.querySelector('.nav.active[data-page="favourites"]'))openPage("favourites");}
 function bindPage(name){

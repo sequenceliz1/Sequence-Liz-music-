@@ -1181,19 +1181,25 @@ function bindStudio(){
  tabs.forEach(tab=>{
   tab.addEventListener("click",()=>{
    const target=tab.dataset.studioTab;
+
    tabs.forEach(item=>{
     const active=item===tab;
     item.classList.toggle("active",active);
     item.classList.toggle("alt",!active);
    });
+
    panels.forEach(panel=>{
     const active=panel.dataset.studioPanel===target;
     panel.hidden=!active;
     panel.classList.toggle("active",active);
    });
-   try{sessionStorage.setItem("slm_studio_tab",target);}catch{}
+
+   try{
+    sessionStorage.setItem("slm_studio_tab",target);
+   }catch{}
   });
  });
+}
 
  const formatBytes=bytes=>{
   if(!Number.isFinite(bytes))return "Unknown size";

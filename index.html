@@ -854,4 +854,278 @@ case"help":h=page("Help & Support","We are here to help",`<div class="card"><p>D
 case"admin":h=page("Super Admin Dashboard","Owner-only platform overview",`${notice("This dashboard reads platform records. Payment execution, royalty edits and withdrawal approval must use audited server-side functions; this browser page cannot safely transfer money.")}<div class="head"><h2>Platform monitoring</h2><button class="btn alt" id="adminRefresh" type="button">Refresh</button></div><div class="stats"><div class="card stat">Members<strong id="adminMembers">—</strong></div><div class="card stat">Tracks<strong id="adminTracks">—</strong></div><div class="card stat">Family posts<strong id="adminFamily">—</strong></div><div class="card stat">Stream events<strong id="adminStreams">—</strong></div><div class="card stat">Royalty allocations<strong id="adminAllocations">—</strong></div><div class="card stat">Open withdrawals<strong id="adminPayouts">—</strong></div><div class="card stat">AI jobs<strong id="adminAiJobs">—</strong></div><div class="card stat">Distribution requests<strong id="adminDistribution">—</strong></div></div><div id="adminStatus" class="status"></div><div class="card" style="margin-top:14px"><h3>Withdrawal requests</h3><div id="adminWithdrawalRows" class="listitem">Loading…</div></div><div class="card" style="margin-top:14px"><h3>Recent royalty allocations</h3><div id="adminRoyaltyRows" class="listitem">Loading…</div></div><div class="card" style="margin-top:14px"><h3>Owner controls</h3><p class="muted">User moderation, release approval, royalty settlement, withdrawal approval, payment execution, AI provider controls and platform settings require audited server-side functions. They are not simulated here.</p></div>`);break;
 default:h=homePage();name="home";
  }
+$("content").innerHTML = h;
+bindPage(name);
+
+window.scrollTo({
+  top: 0,
+  behavior: "auto"
+});
+
+updateGlobalBackButton();
+}
+function getFavourites(){try{return JSON.parse(localStorage.getItem("slm_favourites")||"[]");}catch{return[];}}
+function toggleFavourite(id){let a=getFavourites(),k=String(id);a=a.includes(k)?a.filter(x=>x!==k):[...a,k];localStorage.setItem("slm_favourites",JSON.stringify(a));toast(a.includes(k)?"Added to favourites":"Removed from favourites");if(document.querySelector('.nav.active[data-page="favourites"]'))openPage("favourites");}
+function bindPage(name){
+ const root=$("content");
+ root.querySelectorAll("[data-social-back]").forEach(b=>b.addEventListener("click",()=>goBack()));
+ root.querySelectorAll("[data-social-page]").forEach(b=>b.addEventListener("click",()=>openPage(b.dataset.socialPage)));
+ root.querySelectorAll("[data-family-tab]").forEach(b=>b.addEventListener("click",()=>{const tab=b.dataset.familyTab;root.querySelectorAll("[data-family-tab]").forEach(x=>x.classList.toggle("active",x===b));if(tab==="upload"){$("familyText")?.focus();toast("Add a caption and choose a photo or video, then tap Post.");}else if(tab==="inbox")openPage("chats");else if(tab==="settings")openPage("familySettings");else if(tab==="profile")openPage("profile");else if(tab==="discover"||tab==="following"){const feed=$("familyFeed");if(feed)feed.innerHTML=`<div class="social-empty"><h3>${tab==="following"?"Following feed":"Discover creators"}</h3><p class="muted">${tab==="following"?"Followed-creator feed needs the follows backend.":"Creator discovery will appear when profile search and follow features are connected."}</p></div>`;}}));
+ root.querySelectorAll("[data-play]").forEach(b=>b.addEventListener("click",()=>playTrack(Number(b.dataset.play))));
+ root.querySelectorAll("[data-fav]").forEach(b=>b.addEventListener("click",()=>toggleFavourite(b.dataset.fav)));
+ root.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>openPage(b.dataset.go)));
+ root.querySelectorAll("[data-distribute]").forEach(b=>b.addEventListener("click",()=>{openPage("distribute");if($("distTrack"))$("distTrack").value=b.dataset.distribute;}));
+ root.querySelectorAll("[data-genre]").forEach(b=>b.addEventListener("click",()=>{activeGenre=b.dataset.genre;root.querySelectorAll("[data-genre]").forEach(x=>x.classList.toggle("active",x.dataset.genre===activeGenre));const target=$(name==="home"?"homeSongs":"discoverResults");if(target)target.innerHTML=songGrid(filteredTracks());bindDynamicSongButtons(target);}));
+ if(name==="discover")$("musicSearch").addEventListener("input",()=>{const q=$("musicSearch").value.trim().toLowerCase();const list=filteredTracks().filter(t=>(t.title||"").toLowerCase().includes(q)||(t.artist_name||"").toLowerCase().includes(q));$("discoverResults").innerHTML=songGrid(list);bindDynamicSongButtons($("discoverResults"));});
+ if(name==="upload"){const rows=$("creditRows");$("addCredit").addEventListener("click",()=>{rows.insertAdjacentHTML("beforeend",creditRow(false));updateSplitTotal();});rows.addEventListener("click",e=>{const b=e.target.closest(".remove-credit");if(b){b.closest("[data-credit-row]").remove();updateSplitTotal();}});rows.addEventListener("input",e=>{if(e.target.classList.contains("credit-percent"))updateSplitTotal();});updateSplitTotal();$("uploadForm").addEventListener("submit",uploadTrack);}
+ if(name==="family")bindFamily();
+ if(name==="chats")bindChat();
+ if(name==="distribute")$("distributionForm").addEventListener("submit",saveDistribution);  
+ if(name==="promote")$("promoteForm").addEventListener("submit",savePromotionBrief);
+ if(name==="pictureai")$("pictureSave").addEventListener("click",savePictureBrief);
+ if(name==="studio")bindStudio();
+ if(name==="profile")bindProfile();
+ if(name==="settings")$("resetPasswordBtn").addEventListener("click",requestPasswordReset);
+ if(name==="help")$("helpSave").addEventListener("click",()=>{const message=$("helpMessage").value.trim();if(!message){$("helpStatus").textContent="Please describe the issue first.";return;}try{localStorage.setItem("slm_support_draft",message);$("helpStatus").textContent="Support draft saved on this device. It has not been sent."; }catch(e){$("helpStatus").textContent="Could not save the draft."; }});
+ if(name==="dashboard")loadArtistDashboard();
+ if(name==="earnings")loadEarnings();
+ if(name==="collaborations")loadCollaborations();
+ if(name==="admin"){if(!isAdmin){openPage("home");toast("Admin access is restricted.");return;}loadAdminDashboard();$("adminRefresh").addEventListener("click",loadAdminDashboard);}
+ if(name==="familySettings")bindFamilySettings();
+ if(name==="chatSettings")bindChatSettings();
+}
+function bindDynamicSongButtons(target){if(!target)return;target.querySelectorAll("[data-play]").forEach(b=>b.addEventListener("click",()=>playTrack(Number(b.dataset.play))));target.querySelectorAll("[data-fav]").forEach(b=>b.addEventListener("click",()=>toggleFavourite(b.dataset.fav)));target.querySelectorAll("[data-distribute]").forEach(b=>b.addEventListener("click",()=>{openPage("distribute");if($("distTrack"))$("distTrack").value=b.dataset.distribute;}));}
+function creditRow(main=false){return `<div data-credit-row class="credit-row"><input class="field credit-name" maxlength="120" placeholder="${main?"Main artist name":"Contributor name"}" value="${main?safe(currentUser?.user_metadata?.display_name||currentUser?.email?.split("@")[0]||""):""}" required><select class="field credit-role"><option value="Main Artist">Main Artist</option><option value="Featured Artist">Featured Artist</option><option value="Producer">Producer</option><option value="Songwriter">Songwriter</option><option value="Composer">Composer</option><option value="Engineer">Mixing / Mastering Engineer</option><option value="Musician">Musician</option><option value="Other">Other contributor</option></select><input class="field credit-percent" type="number" min="0" max="100" step="0.01" value="${main?"100":"0"}" aria-label="Royalty percentage"><button type="button" class="icon remove-credit" aria-label="Remove contributor" ${main?"disabled":""}>✕</button></div>`;}
+function updateSplitTotal(){const rows=[...document.querySelectorAll("[data-credit-row]")];const total=rows.reduce((s,r)=>s+(Number(r.querySelector(".credit-percent")?.value)||0),0);if($("splitTotal"))$("splitTotal").textContent=total.toFixed(2)+"%";if($("splitTotal"))$("splitTotal").style.color=Math.abs(total-100)<0.001?"#35d39a":"#ffad62";}
+async function uploadTrack(e){
+ e.preventDefault();
+ const status=$("uploadStatus"),button=$("uploadForm").querySelector('button[type="submit"]');
+ const title=$("releaseTitle").value.trim(),artist=$("releaseArtist").value.trim();
+ const audio=$("releaseAudio").files[0],cover=$("releaseCover").files[0];
+ if(!audio){status.textContent="Choose an audio file.";return;}
+ if(!$("rightsCheck").checked){status.textContent="Please confirm you have the rights to upload this content.";return;}
+ const rows=[...document.querySelectorAll("[data-credit-row]")];
+ const credits=rows.map(r=>({name:r.querySelector(".credit-name").value.trim(),role:r.querySelector(".credit-role").value,share:Number(r.querySelector(".credit-percent").value)}));
+ if(credits.some(c=>!c.name||!Number.isFinite(c.share)||c.share<0||c.share>100)){status.textContent="Check all contributor names and royalty percentages.";return;}
+ const total=credits.reduce((s,c)=>s+c.share,0);
+ if(Math.abs(total-100)>0.001){status.textContent="Contributor shares must total exactly 100%.";return;}
+ button.disabled=true;button.textContent="Uploading…";
+ let audioPath=null,coverPath=null;
+ try{
+  const safeName=f=>String(f.name||"file").replace(/[^a-zA-Z0-9._-]/g,"_");
+  audioPath=`${currentUser.id}/${Date.now()}_${safeName(audio)}`;
+  const up=await db.storage.from("music").upload(audioPath,audio,{upsert:false,contentType:audio.type||"audio/mpeg"});
+  if(up.error)throw up.error;
+  if(cover){
+   coverPath=`${currentUser.id}/${Date.now()}_${safeName(cover)}`;
+   const cp=await db.storage.from("track-covers").upload(coverPath,cover,{upsert:false,contentType:cover.type||"image/jpeg"});
+   if(cp.error)throw cp.error;
+  }
+  const payload={artist_id:currentUser.id,title,artist_name:artist,description:$("releaseDescription").value.trim(),genre:$("releaseGenre").value,lyrics:$("releaseLyrics").value.trim(),audio_path:audioPath,cover_path:coverPath,status:"pending"};
+  const inserted=await db.from("slm_tracks").insert(payload).select("id").single();
+  if(inserted.error)throw inserted.error;
+  const trackId=inserted.data.id;
+  const creditPayload=credits.map(c=>({track_id:trackId,contributor_name:c.name,contributor_role:c.role,share_percent:c.share,contributor_user_id:c.role==="Main Artist"?currentUser.id:null}));
+  const creditInsert=await db.from("slm_track_contributors").insert(creditPayload);
+  if(creditInsert.error)console.warn("Track uploaded, but contributor credits need attention:",creditInsert.error.message);
+  status.textContent=creditInsert.error?"Song uploaded for review, but contributor credits could not be saved. Please contact support before release.":"Song uploaded and submitted for review. It will appear publicly only after approval.";
+  toast("Upload submitted.");
+  $("uploadForm").reset();await loadTracks();
+ }catch(err){console.error("Upload:",err);status.textContent="Upload failed: "+(err.message||"Please check your storage buckets, table columns and access policies.");}
+ finally{button.disabled=false;button.textContent="Submit song and royalty agreement";}
+}
+async function saveDistribution(e){
+ e.preventDefault();
+ const status=$("distStatus"),button=$("distributionForm").querySelector('button[type="submit"]');
+ const platforms=[...document.querySelectorAll('input[name="distPlatform"]:checked')].map(x=>x.value);
+ if(!platforms.length){status.textContent="Select at least one platform.";return;}
+ button.disabled=true;
+ try{
+  const payload={user_id:currentUser.id,track_id:$("distTrack").value,artist_name:$("distArtist").value.trim(),platforms,requested_release_date:$("distReleaseDate").value||null,notes:$("distNotes").value.trim(),status:"submitted"};
+  const {error}=await db.from("slm_distribution_requests").insert(payload);
+  if(error)throw error;
+  status.textContent="Your distribution request has been saved for review. It has not yet been delivered to any music service.";
+  $("distributionForm").reset();
+ }catch(err){status.textContent="Could not save the request: "+err.message;}
+ finally{button.disabled=false;}
+}
+async function savePromotionBrief(e){
+ e.preventDefault();
+ const status=$("promoteStatus"),button=$("promoteForm").querySelector('button[type="submit"]');
+ button.disabled=true;
+ try{
+  const payload={user_id:currentUser.id,track_id:$("promoteSong").value,desired_reach:Number($("promoteReach").value),target_region:$("promoteRegion").value,duration_days:Number($("promoteDays").value),status:"draft"};
+  const {error}=await db.from("slm_promotion_campaigns").insert(payload);
+  if(error)throw error;
+  status.textContent="Campaign brief saved. No payment was taken and promotion has not started.";
+  $("promoteForm").reset();
+ }catch(err){status.textContent="Campaign brief could not be saved: "+err.message;}
+ finally{button.disabled=false;}
+}
+async function savePictureBrief(){
+ const status=$("pictureStatus"),file=$("pictureFile").files[0],prompt=$("picturePrompt").value.trim();
+ if(!file||!prompt){status.textContent="Choose a picture and describe the video you want.";return;}
+ const button=$("pictureSave");button.disabled=true;
+ try{
+  const path=`${currentUser.id}/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;
+  const {error:uploadError}=await db.storage.from("community-media").upload(path,file,{upsert:false,contentType:file.type});
+  if(uploadError)throw uploadError;
+  const {error}=await db.from("slm_ai_video_jobs").insert({user_id:currentUser.id,title:$("pictureTitle").value.trim()||"Picture-to-video creation",image_path:path,prompt,status:"draft"});
+  if(error)throw error;
+  status.textContent="Your picture-to-video brief has been saved. Video generation and paid downloads are not activated yet.";
+ }catch(err){status.textContent="Could not save the creation brief: "+err.message;}
+ finally{button.disabled=false;}
+}
+function bindProfile(){
+ $("profileForm").addEventListener("submit",saveProfile);
+ $("profileAvatar").addEventListener("change",e=>{const f=e.target.files[0];if(f)$("profileAvatarPreview").src=URL.createObjectURL(f);});
+}
+async function saveProfile(e){
+ e.preventDefault();
+ const status=$("profileStatus"),button=$("profileForm").querySelector('button[type="submit"]');
+ button.disabled=true;
+ try{
+  let avatar=currentProfile.avatar_url||null;
+  const file=$("profileAvatar").files[0];
+  if(file){
+   const path=`${currentUser.id}/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;
+   const {error:upError}=await db.storage.from("profile-images").upload(path,file,{upsert:true,contentType:file.type});
+   if(upError)throw upError;
+   const {data}=db.storage.from("profile-images").getPublicUrl(path);
+   avatar=data.publicUrl;
+  }
+  const name=$("profileName").value.trim();
+  if(!name)throw new Error("Enter a display name.");
+  let saved=await db.from("slm_profiles").upsert(
+   {id:currentUser.id,display_name:name,avatar_url:avatar},
+   {onConflict:"id"}
+  );
+  if(saved.error){
+   saved=await db.from("profiles").upsert(
+    {id:currentUser.id,display_name:name,avatar_url:avatar,role:currentProfile.account_type||"artist"},
+    {onConflict:"id"}
+   );
+   if(saved.error){
+    saved=await db.from("profiles").upsert(
+     {id:currentUser.id,display_name:name,profile_image_url:avatar,role:currentProfile.account_type||"artist"},
+     {onConflict:"id"}
+    );
+   }
+  }
+  if(saved.error)throw saved.error;
+  const {error:metaError}=await db.auth.updateUser({data:{display_name:name}});
+  if(metaError)console.warn("Profile saved; auth display name did not update:",metaError.message);
+  await loadCurrentProfile();status.textContent="Profile updated.";
+ }catch(err){status.textContent="Could not update profile: "+err.message;}
+ finally{button.disabled=false;}
+}
+async function requestPasswordReset(){
+ const status=$("settingsStatus");
+ if(!currentUser?.email){status.textContent="No email address is available for this account.";return;}
+ try{
+  const {error}=await db.auth.resetPasswordForEmail(currentUser.email,{redirectTo:SITE_URL});
+  if(error)throw error;
+  status.textContent="If the account is eligible, a password reset email has been sent. Check Inbox and Spam.";
+ }catch(err){status.textContent=err.message;}
+}
+async function loadArtistDashboard(){
+ const own=tracks.filter(t=>t.artist_id===currentUser.id);
+ if($("myReleaseCount"))$("myReleaseCount").textContent=own.length;
+ if($("myPublishedCount"))$("myPublishedCount").textContent=own.filter(t=>t.status==="published"||t.status==="approved").length;
+ if($("myPendingCount"))$("myPendingCount").textContent=own.filter(t=>t.status==="pending"||t.status==="processing").length;
+ if($("myReleaseRows"))$("myReleaseRows").innerHTML=own.length?own.map(t=>`<div class="listitem"><b>${safe(t.title)}</b><span class="tiny muted">${safe(t.status||"submitted")}</span></div>`).join(""):"No releases yet. Upload your first song to get started.";
+}
+async function loadEarnings(){
+ if(!$("earningsStatus"))return;
+ $("earningsStatus").textContent="Earnings are not connected to a verified revenue ledger yet. No spendable balance is being reported.";
+}
+async function requestWithdrawal(e){
+ e.preventDefault();
+ const status=$("withdrawStatus");
+ if(status)status.textContent="Withdrawal requests are not yet enabled. Secure payout processing must be configured before withdrawals can be accepted.";
+}
+
+/* Artist collaborations */
+async function loadCollaborations(){
+ const box=$("collaborationResults");
+ if(!box||!currentUser)return;
+ box.innerHTML="<p>Loading collaboration information...</p>";
+ const{data,error}=await db.from("slm_track_contributors")
+  .select("*")
+  .eq("user_id",currentUser.id)
+  .limit(50);
+ if(error){
+  box.innerHTML="<p>Collaboration records are not available yet.</p>";
+  return;
+ }
+ if(!data?.length){
+  box.innerHTML="<p>No collaboration records found yet.</p>";
+  return;
+ }
+ box.innerHTML=data.map(item=>`
+  <div class="card">
+   <strong>${escapeHTML(item.track_title||"Music collaboration")}</strong>
+   <p>${escapeHTML(item.role||"Contributor")}</p>
+   <small>${escapeHTML(item.status||"Pending")}</small>
+  </div>`).join("");
+}
+
+/* Family community */
+function bindFamily(){
+ const form=$("familyForm");
+ if(form)form.addEventListener("submit",publishFamilyPost);
+ loadFamilyPosts();
+}
+
+async function publishFamilyPost(e){
+ e.preventDefault();
+ const message=$("familyText")?.value.trim()||"";
+ const file=$("familyMedia")?.files?.[0];
+ const status=$("familyStatus");
+ if(!message&&!file){
+  if(status)status.textContent="Write something or select a media file first.";
+  return;
+ }
+ if(!currentUser){
+  if(status)status.textContent="Please log in first.";
+  return;
+ }
+
+ let mediaPath=null;
+
+ if(file){
+  const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+  const path=`${currentUser.id}/${Date.now()}_${safeName}`;
+  const{error:uploadError}=await db.storage.from("community-media").upload(path,file);
+  if(uploadError){
+   if(status)status.textContent=uploadError.message;
+   return;
+  }
+  mediaPath=path;
+ }
+
+ const{error}=await db.from("slm_family_posts").insert({
+  user_id:currentUser.id,
+  content:message,
+  media_path:mediaPath
+ });
+
+ if(error){
+  if(status)status.textContent="Post could not be saved: "+error.message;
+  return;
+ }
+
+ if($("familyText"))$("familyText").value="";
+ if($("familyMedia"))$("familyMedia").value="";
+ if(status)status.textContent="Your post was submitted.";
+ await loadFamilyPosts();
+}
+
+async function loadFamilyPosts(){
+ const box=$("familyFeed");
+ if(!box)return;
+ box.innerHTML="<p>Loading community posts...</p>";
+
+ const{data,error}=await db.from("slm_family_posts")
+  .select("*")
  

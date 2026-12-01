@@ -793,8 +793,7 @@ function goBack(){
   }
 }
 
- function openPage(name){document.body.classList.remove("social-session");try{localStorage.setItem("slm_last_page",name);if(currentUser?.id)localStorage.setItem("slm_last_page:"+currentUser.id,name);}catch{}if(chatPollTimer){clearInterval(chatPollTimer);chatPollTimer=null;}selectedChatUser=null;selectedConversationId=null;closeMenu();document.querySelectorAll(".nav[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===name));let h="";
-switch(name){
+ function openPage(name, addToHistory=true){
 case"familySettings":document.body.classList.add("social-session");h=familySettingsPage();break;
 case"chatSettings":document.body.classList.add("social-session");h=chatSettingsPage();break;
 case"home":h=homePage();break;

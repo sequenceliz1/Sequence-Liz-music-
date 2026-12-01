@@ -411,9 +411,54 @@ $("authForm").addEventListener("submit",async e=>{
  finally{btn.disabled=false;btn.textContent=old;}
 });
 $("forgotBtn").addEventListener("click",async()=>{const email=$("email").value.trim();if(!email){authMessage("Enter your email address first.");return;}$("forgotBtn").disabled=true;try{const{error}=await db.auth.resetPasswordForEmail(email,{redirectTo:SITE_URL});if(error)throw error;authMessage("If the account exists, a reset email has been sent. Check Inbox and Spam.");}catch(e){authMessage(e.message);}finally{$("forgotBtn").disabled=false;}});
-function closeMenu(){$("menuPanel").classList.add("hidden");$("menuBtn").setAttribute("aria-expanded","false");}
-$("menuBtn").addEventListener("click",e=>{e.stopPropagation();const open=$("menuPanel").classList.toggle("hidden");$("menuBtn").setAttribute("aria-expanded",String(!open));});document.addEventListener("click",e=>{if(!$("menuPanel").contains(e.target)&&e.target!==$("menuBtn"))closeMenu();});
-$("searchTop").addEventListener("click",()=>openPage("discover"));
+function closeMenu(preserveHistory = false){
+  const panel = $("menuPanel");
+  if(!panel)return;
+
+  const wasOpen = !panel.classList.contains("hidden");
+
+  if(wasOpen && !preserveHistory){
+    const last = slmPageHistory[slmPageHistory.length - 1];
+
+    if(last && last.page === slmCurrentPage && last.menuOpen === false){
+      slmPageHistory.pop();
+    }
+  }
+
+  panel.classList.add("hidden");
+  $("menuBtn").setAttribute("aria-expanded", "false");
+  updateGlobalBackButton();
+}
+
+$("menuBtn").addEventListener("click", e => {
+  e.stopPropagation();
+
+  const opening = $("menuPanel").classList.contains("hidden");
+
+  if(opening){
+    slmPageHistory.push({
+      page: slmCurrentPage,
+      menuOpen: false
+    });
+
+    setMenuOpen(true);
+    updateGlobalBackButton();
+  }else{
+    closeMenu();
+  }
+});
+
+document.addEventListener("click", e => {
+  if(
+    !$("menuPanel").contains(e.target) &&
+    e.target !== $("menuBtn")
+  ){
+    closeMenu();
+  }
+});
+
+$("searchTop").addEventListener("click", () => openPage("discover"));
+$("globalBackBtn").addEventListener("click", goBack);
 function coverUrl(path){
   if(!path||!db)return fallbackCover;
 

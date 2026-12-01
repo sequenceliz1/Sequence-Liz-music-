@@ -1128,4 +1128,278 @@ async function loadFamilyPosts(){
 
  const{data,error}=await db.from("slm_family_posts")
   .select("*")
- 
+   .order("created_at",{ascending:false})
+  .limit(30);
+
+ if(error){
+  box.innerHTML="<p>Community posts are not available yet. Check the database table and permissions.</p>";
+  return;
+ }
+
+ if(!data?.length){
+  box.innerHTML="<p>No community posts yet. Be the first to share something.</p>";
+  return;
+ }
+
+ box.innerHTML=data.map(post=>{
+  let media="";
+  if(post.media_path){
+   const{data:urlData}=db.storage.from("community-media").getPublicUrl(post.media_path);
+   const url=urlData?.publicUrl||"";
+   if(url)media=`<a href="${escapeHTML(url)}" target="_blank" rel="noopener">View attached media</a>`;
+  }
+  return `<article class="card">
+   <p>${escapeHTML(post.content||"")}</p>
+   ${media}
+   <small>${post.created_at?new Date(post.created_at).toLocaleString():""}</small>
+  </article>`;
+ }).join("");
+}
+
+/* Private chat: messaging remains disabled until secure chat policies are configured */
+function bindChat(){
+ const status=$("chatStatus");
+ if(status)status.textContent="Private messaging will be enabled after secure message storage and access policies are configured.";
+ const send=$("sendChatBtn");
+ if(send)send.disabled=true;
+ const input=$("chatMessage");
+ if(input)input.disabled=true;
+ loadRecentChats();
+}
+
+async function loadRecentChats(){
+ const box=$("recentChats");
+ if(!box)return;
+ box.innerHTML="<p>Chat contacts will appear here when the private messaging service is configured.</p>";
+}
+
+/* AI Music Studio: local vocal preview, recording and safe provider checks */
+function bindStudio(){
+ const tabs=document.querySelectorAll("[data-studio-tab]");
+ const panels=document.querySelectorAll("[data-studio-panel]");
+
+ tabs.forEach(tab=>{
+  tab.addEventListener("click",()=>{
+   const target=tab.dataset.studioTab;
+   tabs.forEach(item=>{
+    const active=item===tab;
+    item.classList.toggle("active",active);
+    item.classList.toggle("alt",!active);
+   });
+   panels.forEach(panel=>{
+    const active=panel.dataset.studioPanel===target;
+    panel.hidden=!active;
+    panel.classList.toggle("active",active);
+   });
+   try{sessionStorage.setItem("slm_studio_tab",target);}catch{}
+  });
+ });
+
+ const formatBytes=bytes=>{
+  if(!Number.isFinite(bytes))return "Unknown size";
+  if(bytes<1024)return bytes+" B";
+  if(bytes<1024*1024)return (bytes/1024).toFixed(1)+" KB";
+  return (bytes/1024/1024).toFixed(2)+" MB";
+ };
+ const setStatus=(panel,message)=>{
+  const box=panel?.querySelector(".studio-status");
+  if(box)box.textContent=message;
+ };
+ function drawWave(canvas,buffer){
+  if(!canvas||!buffer)return;
+  const ctx=canvas.getContext("2d");
+  const w=canvas.width,h=canvas.height;
+  ctx.clearRect(0,0,w,h);
+  ctx.strokeStyle="#b18aff";
+  ctx.lineWidth=2;
+  const data=buffer.getChannelData(0);
+  const step=Math.max(1,Math.floor(data.length/w));
+  ctx.beginPath();
+  for(let x=0;x<w;x++){
+   let min=1,max=-1;
+   const start=x*step,end=Math.min(data.length,start+step);
+   for(let i=start;i<end;i++){const v=data[i];if(v<min)min=v;if(v>max)max=v;}
+   const y1=(1-max)*h/2,y2=(1-min)*h/2;
+   ctx.moveTo(x,y1);ctx.lineTo(x,y2);
+  }
+  ctx.stroke();
+  ctx.strokeStyle="#ffffff35";
+  ctx.beginPath();ctx.moveTo(0,h/2);ctx.lineTo(w,h/2);ctx.stroke();
+ }
+ async function inspectAudio(file,panel,inputId){
+  const id=inputId.replace("Vocal","");
+  const nameBox=$(id+"VocalFileName");
+  const metaBox=$(id+"VocalMeta");
+  const diagnostics=$(id+"Diagnostics");
+  const canvas=$(id+"Waveform");
+  if(nameBox)nameBox.textContent=file.name;
+  if(metaBox)metaBox.textContent=`${formatBytes(file.size)} • ${file.type||"Audio file"} • Ready for local preview`;
+  if(diagnostics)diagnostics.textContent="Reading audio details…";
+  if(file.size>50*1024*1024){
+   if(diagnostics)diagnostics.textContent="This file exceeds the current 50 MB initial processing limit. Choose a smaller file.";
+   return;
+  }
+  try{
+   const AudioCtx=window.AudioContext||window.webkitAudioContext;
+   if(!AudioCtx)throw new Error("This browser does not support audio analysis.");
+   const audioContext=new AudioCtx();
+   try{
+    const buffer=await file.arrayBuffer();
+    const decoded=await audioContext.decodeAudioData(buffer.slice(0));
+    drawWave(canvas,decoded);
+    const data=decoded.getChannelData(0);
+    let peak=0,sum=0,clipped=0,quiet=0;
+    const stride=Math.max(1,Math.floor(data.length/200000));
+    let count=0;
+    for(let i=0;i<data.length;i+=stride){
+     const v=Math.abs(data[i]);peak=Math.max(peak,v);sum+=v*v;
+     if(v>=0.999)clipped++;
+     if(v<0.001)quiet++;
+     count++;
+    }
+    const rms=Math.sqrt(sum/Math.max(1,count));
+    const clipPct=100*clipped/Math.max(1,count);
+    const quietPct=100*quiet/Math.max(1,count);
+    if(diagnostics)diagnostics.textContent=
+     `Duration: ${fmt(decoded.duration)} (${decoded.duration.toFixed(2)} s) • Sample rate: ${decoded.sampleRate.toLocaleString()} Hz • Channels: ${decoded.numberOfChannels} • Peak: ${peak.toFixed(3)} • RMS: ${rms.toFixed(3)} • Near-clipped samples: ${clipPct.toFixed(2)}% • Very quiet samples: ${quietPct.toFixed(1)}%. These are technical checks, not a professional quality certification.`;
+   }finally{if(audioContext.close)await audioContext.close().catch(()=>{});}
+  }catch(err){
+   if(diagnostics)diagnostics.textContent="File selected, but detailed waveform analysis could not decode it in this browser: "+err.message+". Try WAV or MP3.";
+  }
+ }
+ function assignFile(input,file){
+  studioFileObjects.set(input.id,file);
+  try{
+   const dt=new DataTransfer();dt.items.add(file);input.files=dt.files;
+  }catch(e){console.warn("Browser kept recorded file in Studio memory only:",e.message);}
+ }
+ function getSelectedFile(input){return input?.files?.[0]||studioFileObjects.get(input?.id)||null;}
+ function setLocalPreview(file,panel,input){
+  if(!file||!panel)return;
+  const old=studioObjectUrls.get(input.id);
+  if(old){URL.revokeObjectURL(old);studioObjectUrls.delete(input.id);}
+  const url=URL.createObjectURL(file);
+  studioObjectUrls.set(input.id,url);
+  const audio=panel.querySelector(".studio-audio-preview");
+  if(audio){audio.pause();audio.src=url;audio.load();}
+  setStatus(panel,`Selected: ${file.name}. The file is loaded in this Studio session; press Preview vocal to listen.`);
+  inspectAudio(file,panel,input.id);
+ }
+ const vocalInputs=["studioVocal","inspiredVocal"];
+ vocalInputs.forEach(id=>{
+  const input=$(id);
+  if(!input)return;
+  input.addEventListener("change",()=>{
+   const file=input.files?.[0];
+   const panel=input.closest("[data-studio-panel]");
+   if(!file)return;
+   if(!/^audio\//i.test(file.type)&&!/\.(wav|mp3|m4a|aac|ogg|flac|webm)$/i.test(file.name)){
+    input.value="";setStatus(panel,"Please choose a supported audio file.");return;
+   }
+   studioFileObjects.set(id,file);
+   setLocalPreview(file,panel,input);
+  });
+ });
+ const reference=$("inspiredReference");
+ if(reference)reference.addEventListener("change",()=>{
+  const file=reference.files?.[0];
+  if($("inspiredReferenceMeta"))$("inspiredReferenceMeta").textContent=file?`${file.name} • ${formatBytes(file.size)} • Selected`:"No reference audio selected.";
+ });
+
+ panels.forEach(panel=>{
+  const input=panel.querySelector('input[type="file"][id$="Vocal"]');
+  const audio=panel.querySelector(".studio-audio-preview");
+  const preview=panel.querySelector(".studio-preview");
+  const start=panel.querySelector(".studio-record-start");
+  const stop=panel.querySelector(".studio-record-stop");
+  if(preview)preview.addEventListener("click",async()=>{
+   const file=getSelectedFile(input);
+   if(!file){setStatus(panel,"Choose a vocal file or record your voice first.");return;}
+   if(!audio?.src){setLocalPreview(file,panel,input);}
+   try{await audio.play();setStatus(panel,"Playing vocal preview: "+file.name);}
+   catch(e){setStatus(panel,"Preview could not start: "+e.message);}
+  });
+  if(start)start.addEventListener("click",async()=>{
+   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){
+    setStatus(panel,"Voice recording is not supported by this browser. Use Choose File instead.");return;
+   }
+   if(mediaRecorder&&mediaRecorder.state==="recording"){
+    setStatus(panel,"A recording is already in progress. Stop it before starting another.");return;
+   }
+   try{
+    studioStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const options={};
+    if(MediaRecorder.isTypeSupported("audio/webm;codecs=opus"))options.mimeType="audio/webm;codecs=opus";
+    mediaRecorder=new MediaRecorder(studioStream,options);
+    studioRecorderPanel=panel;recordedChunks=[];
+    mediaRecorder.ondataavailable=e=>{if(e.data?.size)recordedChunks.push(e.data);};
+    mediaRecorder.onerror=e=>setStatus(panel,"Recording error: "+(e.error?.message||"Microphone unavailable."));
+    mediaRecorder.onstop=()=>{
+     const type=mediaRecorder.mimeType||"audio/webm";
+     const ext=type.includes("wav")?"wav":"webm";
+     const file=new File(recordedChunks,`sequence-vocal-${Date.now()}.${ext}`,{type});
+     if(input){assignFile(input,file);setLocalPreview(file,panel,input);}
+     if(studioStream)studioStream.getTracks().forEach(t=>t.stop());
+     studioStream=null;mediaRecorder=null;studioRecorderPanel=null;
+     if(start)start.disabled=false;if(stop)stop.disabled=true;
+     setStatus(panel,"Recording saved in this Studio session. Press Preview vocal to listen.");
+    };
+    mediaRecorder.start(250);
+    if(start)start.disabled=true;if(stop)stop.disabled=false;
+    setStatus(panel,"Recording… speak or sing, then press Stop recording.");
+   }catch(err){
+    if(studioStream)studioStream.getTracks().forEach(t=>t.stop());
+    studioStream=null;
+    setStatus(panel,"Microphone access failed: "+err.message+". You can still choose an audio file.");
+   }
+  });
+  if(stop)stop.addEventListener("click",()=>{
+   if(mediaRecorder&&mediaRecorder.state==="recording"&&studioRecorderPanel===panel)mediaRecorder.stop();
+  });
+ });
+
+ const localTest=$("testAudioEngine");
+ if(localTest)localTest.addEventListener("click",async()=>{
+  const panel=document.querySelector('[data-studio-panel="make"]');
+  const input=$("studioVocal");
+  const file=getSelectedFile(input);
+  const status=$("audioEngineStatus");
+  if(!file){status.textContent="Choose a vocal file in Make Music first.";return;}
+  status.textContent="Testing browser audio decode…";
+  try{
+   const Ctx=window.AudioContext||window.webkitAudioContext;
+   if(!Ctx)throw new Error("AudioContext is not supported in this browser.");
+   const ctx=new Ctx();
+   try{
+    const decoded=await ctx.decodeAudioData((await file.arrayBuffer()).slice(0));
+    status.textContent=`PASS — ${file.name} decoded successfully. ${decoded.duration.toFixed(2)} seconds, ${decoded.sampleRate} Hz, ${decoded.numberOfChannels} channel(s). No AI provider was contacted and no credits were spent.`;
+   }finally{await ctx.close().catch(()=>{});}
+  }catch(err){status.textContent="FAILED — "+err.message;}
+ });
+
+ async function runProviderCheck(provider,button,statusId,resultId,action){
+  const statusBox=$(statusId),resultBox=$(resultId);
+  if(!db){if(statusBox)statusBox.textContent="Supabase is not connected.";return;}
+  button.disabled=true;button.textContent="Checking…";
+  if(statusBox)statusBox.textContent="Contacting the secure Edge Function. This check is read-only…";
+  if(resultBox)resultBox.textContent="";
+  try{
+   const {data,error}=await db.functions.invoke("ai-studio-v2-html",{body:{action}});
+   if(error){
+    let detail=error.message||"Connection request failed.";
+    if(error.context&&typeof error.context.json==="function"){
+     try{const body=await error.context.json();detail=body.error||body.message||detail;}catch{}
+    }
+    throw new Error(detail);
+   }
+   if(!data)throw new Error("The server returned an empty response.");
+   if(data.success!==true)throw new Error(data.error||"The provider check was unsuccessful.");
+   if(statusBox)statusBox.textContent=provider+" connection successful. Read-only check complete; no generation or credits used.";
+   if(resultBox)resultBox.textContent=JSON.stringify(data,null,2);
+  }catch(err){
+   console.error(provider+" test:",err);
+   if(statusBox)statusBox.textContent=provider+" test failed: "+(err.message||"Unknown error");
+   if(resultBox)resultBox.textContent="Check that ai-studio-v2-html is deployed, the "+provider+" API secret exists, and this account has Super Admin permission.";
+  }finally{
+   button.disabled=false;
+   

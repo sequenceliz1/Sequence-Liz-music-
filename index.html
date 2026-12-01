@@ -1555,8 +1555,7 @@ if(lightModeBtn)lightModeBtn.addEventListener("click",()=>document.body.classLis
 /* Safe application startup */
 let slmStarting=false;
 
-const lastPage = localStorage.getItem("slm_last_page:" + currentUser.id) || "home";
-openPage(lastPage);
+
 
   // Load optional data after the home screen is already available.
   try{await ensureProfile();}catch(error){console.warn("Profile setup skipped:",error.message);}

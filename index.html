@@ -1314,7 +1314,90 @@ function bindStudio(){
    });
   });
  });
-}
+
+ const soundverseButton=$("testSoundverse");
+ const disbandButton=$("testDisband");
+
+ async function runProviderCheck(provider,button,statusId,resultId,action){
+  const statusBox=$(statusId);
+  const resultBox=$(resultId);
+
+  if(!db){
+   statusBox.textContent="Supabase is not connected. Please log in again.";
+   return;
+  }
+
+  button.disabled=true;
+  button.textContent="Checking...";
+  statusBox.textContent="Contacting provider securely...";
+  resultBox.textContent="";
+
+  try{
+   const {data,error}=await db.functions.invoke(
+    "ai-studio-v2-html",
+    {body:{action:action}}
+   );
+
+   if(error){
+    let detail=error.message||"Connection request failed.";
+
+    if(error.context&&typeof error.context.json==="function"){
+     try{
+      const body=await error.context.json();
+      detail=body.error||body.message||detail;
+     }catch{}
+    }
+
+    throw new Error(detail);
+   }
+
+   if(!data){
+    throw new Error("The server returned an empty response.");
+   }
+
+   if(data.success!==true){
+    throw new Error(data.error||"The provider check was unsuccessful.");
+   }
+
+   statusBox.textContent=provider+" connection successful. This was a read-only check.";
+   resultBox.textContent=JSON.stringify(data,null,2);
+
+  }catch(err){
+   console.error(provider+" test:",err);
+   statusBox.textContent=provider+" test failed: "+(err.message||"Unknown error");
+   resultBox.textContent="Check the Supabase Edge Function deployment, provider API key and administrator permissions.";
+  }finally{
+   button.disabled=false;
+   button.textContent=provider==="Soundverse"
+    ?"Test Soundverse connection"
+    :"Test Disband connection";
+  }
+ }
+
+ if(soundverseButton){
+  soundverseButton.addEventListener("click",()=>{
+   runProviderCheck(
+    "Soundverse",
+    soundverseButton,
+    "soundverseStatus",
+    "soundverseResult",
+    "soundverse_check"
+   );
+  });
+ }
+
+ if(disbandButton){
+  disbandButton.addEventListener("click",()=>{
+   runProviderCheck(
+    "Disband",
+    disbandButton,
+    "disbandStatus",
+    "disbandResult",
+    "disband_check"
+   );
+  });
+ }
+   }
 /* Playback controls */
 async function playTrack(track){
  if(!track||!track.audio_path)return;

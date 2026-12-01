@@ -896,7 +896,37 @@ case"chats":document.body.classList.add("social-session");h=chatSessionPage();br
 case"videos":h=page("Artist Videos","Visual stories",`${notice("Video publishing requires a video storage bucket, moderation workflow and approved video table. The upload interface will be connected after the video backend is installed.")}<div class="card"><h3>Artist video library</h3><p class="muted">Approved music videos and lyric videos will appear here.</p><button class="btn alt" data-go="upload" type="button">Upload music first</button></div>`);break;
 case"shows":h=page("Watch Shows / YouTube","Featured channels",`${notice("Only authorised videos and channels should be embedded here.")}<div class="card"><h3>Featured shows</h3><p class="muted">No featured shows have been configured by the administrator yet.</p></div>`);break;
 case"familycharts":h=page("Family Charts","Community recognition",`${notice("Family rankings will use genuine views, watch time, likes and anti-manipulation checks after the community backend is connected.")}`);break;
-case"studio":h=page("AI Music Studio","Three creative sessions. One studio.",`${notice("AI generation is sent to the secure slm-ai-music Edge Function. The three session modes must be implemented by that server function and connected to licensed AI providers. Your real vocal must remain the lead vocal; no AI singer replacement.")}<div class="studio-tabs" role="tablist" aria-label="AI Studio sessions"><button class="btn active" type="button" data-studio-tab="make">1. Make Music</button><button class="btn alt" type="button" data-studio-tab="inspired">2. Inspired Music</button><button class="btn alt" type="button" data-studio-tab="beats">3. Beats & Instrumentals</button></div>
+")}<section class="card" id="providerTestCentre" style="margin:16px 0">
+<h2>AI ENGINE TESTING CENTRE</h2>
+<p class="muted">Private testing area. Connection checks must not generate music or spend provider credits.</p>
+
+<div class="row" style="flex-wrap:wrap">
+<button class="btn alt" type="button" id="testSoundverse">Test Soundverse Connection</button>
+<button class="btn alt" type="button" id="testDisband">Check Disband Account</button>
+</div>
+
+<div class="card" style="margin-top:12px">
+<b>Soundverse</b>
+<p class="status" id="soundverseTestStatus">Waiting for connection test.</p>
+</div>
+
+<div class="card" style="margin-top:12px">
+<b>Disband</b>
+<p class="status" id="disbandTestStatus">Waiting for connection test.</p>
+</div>
+
+<div class="card" style="margin-top:12px">
+<b>Process Audio — Render/Pedalboard</b>
+<p class="status">File processing test is on hold until we establish a safe, non-billable connection check.</p>
+</div>
+
+<div class="card" style="margin-top:12px">
+<b>RoEx</b>
+<p class="status">Connection test pending backend integration.</p>
+</div>
+</section>
+
+<div class="studio-tabs" role="tablist"
 <section class="card studio-panel active" data-studio-panel="make"><div class="eyebrow">SESSION ONE</div><h2>Make Music</h2><p class="muted">Record or upload your own vocal, add your lyrics and describe the production you want.</p><label for="studioTitle">Song / project title</label><input class="field" id="studioTitle" maxlength="120" placeholder="My new song"><label for="studioLyrics">Your lyrics</label><textarea class="field" id="studioLyrics" placeholder="Paste your lyrics here"></textarea><label for="studioBrief">Describe your instrumental and production</label><textarea class="field" id="studioBrief" placeholder="Genre, tempo, instruments, mood, key, rhythm, backing vocals and mix preferences"></textarea><label for="studioVocal">Upload your real vocal</label><input class="field" id="studioVocal" type="file" accept="audio/*"><div class="row" style="justify-content:flex-start;flex-wrap:wrap;margin-top:12px"><button class="btn alt studio-record-start" type="button">● Record vocal</button><button class="btn alt studio-record-stop" type="button" disabled>■ Stop recording</button><button class="btn alt studio-preview" type="button">▶ Preview vocal</button></div><audio class="preview-audio studio-audio-preview" controls></audio><button class="btn studio-generate" data-mode="make_music" type="button" style="margin-top:12px">Generate my song</button><p class="status studio-status" role="status"></p></section>
 <section class="card studio-panel" data-studio-panel="inspired"><div class="eyebrow">SESSION TWO</div><h2>Inspired Music — Mix & Master</h2><p class="muted">Upload your own vocal and a reference track you are authorised to use. The reference guides broad production characteristics; the generated arrangement must be original and must not copy protected audio.</p><label for="inspiredTitle">Song / project title</label><input class="field" id="inspiredTitle" maxlength="120" placeholder="My inspired song"><label for="inspiredVocal">Upload or record your own vocal</label><input class="field" id="inspiredVocal" type="file" accept="audio/*"><label for="inspiredReference">Upload the reference / inspired song</label><input class="field" id="inspiredReference" type="file" accept="audio/*"><label for="inspiredBrief">What do you like about the reference?</label><textarea class="field" id="inspiredBrief" placeholder="Describe the tempo, drum pattern, bass, instruments, backing vocals, energy and mix. Do not request an unauthorised copy."></textarea><div class="row" style="justify-content:flex-start;flex-wrap:wrap;margin-top:12px"><button class="btn alt studio-record-start" type="button">● Record vocal</button><button class="btn alt studio-record-stop" type="button" disabled>■ Stop recording</button><button class="btn alt studio-preview" type="button">▶ Preview vocal</button></div><audio class="preview-audio studio-audio-preview" controls></audio><button class="btn studio-generate" data-mode="inspired_music" type="button" style="margin-top:12px">Create inspired production</button><p class="status studio-status" role="status"></p></section>
 <section class="card studio-panel" data-studio-panel="beats"><div class="eyebrow">SESSION THREE</div><h2>Beats & Instrumentals</h2><p class="muted">Create an instrumental or beat without replacing the artist's voice.</p><label for="beatsTitle">Project title</label><input class="field" id="beatsTitle" maxlength="120" placeholder="My instrumental"><label for="beatsBrief">Describe your beat</label><textarea class="field" id="beatsBrief" placeholder="Genre, tempo, instruments, mood and arrangement"></textarea><button class="btn studio-generate" data-mode="instrumental" type="button">Generate instrumental</button><p class="status studio-status" role="status"></p></section>`);break;

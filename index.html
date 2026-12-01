@@ -781,7 +781,19 @@ function chatSettingsPage(){return `<div class="social-shell">${socialHeader("PR
 <div class="chat-wa-section">STORAGE AND DATA</div><div class="chat-wa-row"><div>Auto-download media<small>Choose how media is downloaded</small></div><select data-pref="autoDownload"><option>Wi-Fi and mobile data</option><option>Wi-Fi only</option><option>Never</option></select></div><div class="chat-wa-row"><div>Network usage<small>Data usage information</small></div><button type="button" data-chat-setting="network">View</button></div>
 <div class="chat-wa-section">HELP</div><div class="chat-wa-row"><div>Help centre<small>Guides and frequently asked questions</small></div><button type="button" data-chat-setting="help">Open</button></div><div class="chat-wa-row"><div>App information<small>SEQUENCE CHAT version and legal information</small></div><button type="button" data-chat-setting="about">View</button></div><p class="chat-wa-note">These preferences are saved on this device for now. Privacy enforcement, disappearing-message deletion, encrypted backups, notifications and chat locks require secure server-side implementation. SEQUENCE CHAT is inspired by familiar messaging patterns; it is not WhatsApp and does not claim WhatsApp's end-to-end encryption.</p></div></div>`;}
 function familySettingsPage(){return `<div class="social-shell">${socialHeader("COMMUNITY SETTINGS")}<div class="social-settings-grid"><div class="social-setting"><h3>Account & profile</h3><p class="tiny muted">Manage your community display name and profile photo.</p><button class="btn alt" data-go="profile">Open profile</button></div><div class="social-setting"><h3>Privacy</h3><p class="tiny muted">Choose who can view and contact you. Privacy controls need server-side enforcement.</p><button class="btn alt" disabled>Privacy controls pending</button></div><div class="social-setting"><h3>Notifications</h3><p class="tiny muted">Likes, comments, follows and messages.</p><button class="btn alt" disabled>Notification controls pending</button></div><div class="social-setting"><h3>Safety</h3><p class="tiny muted">Report abusive content and block unwanted accounts.</p><button class="btn alt" disabled>Safety controls pending</button></div></div></div>`;}
-function openPage(name){document.body.classList.remove("social-session");try{localStorage.setItem("slm_last_page",name);if(currentUser?.id)localStorage.setItem("slm_last_page:"+currentUser.id,name);}catch{}if(chatPollTimer){clearInterval(chatPollTimer);chatPollTimer=null;}selectedChatUser=null;selectedConversationId=null;closeMenu();document.querySelectorAll(".nav[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===name));let h="";
+let slmPageHistory = [];
+
+function goBack(){
+  const previousPage = slmPageHistory.pop();
+  if(previousPage){
+    openPage(previousPage, false);
+  }else{
+    openPage("home", false);
+  }
+}
+
+function openPage(name){
+ function openPage(name){document.body.classList.remove("social-session");try{localStorage.setItem("slm_last_page",name);if(currentUser?.id)localStorage.setItem("slm_last_page:"+currentUser.id,name);}catch{}if(chatPollTimer){clearInterval(chatPollTimer);chatPollTimer=null;}selectedChatUser=null;selectedConversationId=null;closeMenu();document.querySelectorAll(".nav[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===name));let h="";
 switch(name){
 case"familySettings":document.body.classList.add("social-session");h=familySettingsPage();break;
 case"chatSettings":document.body.classList.add("social-session");h=chatSettingsPage();break;

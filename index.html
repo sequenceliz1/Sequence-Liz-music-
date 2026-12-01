@@ -815,7 +815,7 @@ function getFavourites(){try{return JSON.parse(localStorage.getItem("slm_favouri
 function toggleFavourite(id){let a=getFavourites(),k=String(id);a=a.includes(k)?a.filter(x=>x!==k):[...a,k];localStorage.setItem("slm_favourites",JSON.stringify(a));toast(a.includes(k)?"Added to favourites":"Removed from favourites");if(document.querySelector('.nav.active[data-page="favourites"]'))openPage("favourites");}
 function bindPage(name){
  const root=$("content");
- root.querySelectorAll("[data-social-back]").forEach(b=>b.addEventListener("click",()=>openPage("home")));
+ root.querySelectorAll("[data-social-back]").forEach(b=>b.addEventListener("click",()=>goBack()));
  root.querySelectorAll("[data-social-page]").forEach(b=>b.addEventListener("click",()=>openPage(b.dataset.socialPage)));
  root.querySelectorAll("[data-family-tab]").forEach(b=>b.addEventListener("click",()=>{const tab=b.dataset.familyTab;root.querySelectorAll("[data-family-tab]").forEach(x=>x.classList.toggle("active",x===b));if(tab==="upload"){$("familyText")?.focus();toast("Add a caption and choose a photo or video, then tap Post.");}else if(tab==="inbox")openPage("chats");else if(tab==="settings")openPage("familySettings");else if(tab==="profile")openPage("profile");else if(tab==="discover"||tab==="following"){const feed=$("familyFeed");if(feed)feed.innerHTML=`<div class="social-empty"><h3>${tab==="following"?"Following feed":"Discover creators"}</h3><p class="muted">${tab==="following"?"Followed-creator feed needs the follows backend.":"Creator discovery will appear when profile search and follow features are connected."}</p></div>`;}}));
  root.querySelectorAll("[data-play]").forEach(b=>b.addEventListener("click",()=>playTrack(Number(b.dataset.play))));

@@ -1555,21 +1555,8 @@ if(lightModeBtn)lightModeBtn.addEventListener("click",()=>document.body.classLis
 /* Safe application startup */
 let slmStarting=false;
 
-async function startApplication(session){
- if(slmStarting||!session?.user)return;
- slmStarting=true;
- try{
-  currentUser=session.user;
-  // Show the signed-in app immediately. Profile/music tables must not block login.
-  const auth=$("authScreen"),app=$("app");
-  if(auth){auth.style.display="";auth.classList.add("hidden");}
-  if(app){app.style.display="";app.classList.remove("hidden");}
-  if($("player"))$("player").classList.remove("hidden");
-  currentProfile={display_name:currentUser.user_metadata?.display_name||currentUser.email?.split("@")[0]||"Member",avatar_url:null,account_type:currentUser.user_metadata?.role||"listener"};
-  isAdmin=session.user.app_metadata?.role==="admin";
-  const adminButton=$("adminNav");
-  if(adminButton)adminButton.classList.toggle("hidden",!isAdmin);
-  openPage("home");
+const lastPage = localStorage.getItem("slm_last_page:" + currentUser.id) || "home";
+openPage(lastPage);
 
   // Load optional data after the home screen is already available.
   try{await ensureProfile();}catch(error){console.warn("Profile setup skipped:",error.message);}

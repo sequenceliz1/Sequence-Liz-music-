@@ -374,8 +374,50 @@ $("togglePassword").addEventListener("click",()=>{const p=$("password"),show=p.t
 $("termsLink").addEventListener("click",e=>{e.preventDefault();openTerms();});$("termsMenu").addEventListener("click",openTerms);$("closeTerms").addEventListener("click",closeTerms);$("closeTermsBottom").addEventListener("click",closeTerms);$("termsModal").addEventListener("click",e=>{if(e.target===$("termsModal"))closeTerms();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeTerms();closeMenu();}});
 function initSupabase(){if(!window.supabase?.createClient){authMessage("Account service did not load. Check your connection and reload.");return false;}try{db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);return true;}catch(e){authMessage("Could not start account service: "+e.message);return false;}}
-async function login(email,password){const{error}=await db.auth.signInWithPassword({email,password});if(error)throw error;}
-async function signup(name,email,password,role){const{data,error}=await db.auth.signUp({email,password,options:{emailRedirectTo:SITE_URL,data:{display_name:name,role}}});if(error)throw error;if(!data.session)authMessage("Account created. Check your email, including Spam, to confirm before logging in.");else toast("Account created.");}
+async function login(email, password) {
+  if (!db) {
+    throw new Error("Account service is not ready. Please reload the page.");
+  }
+
+  const { data, error } = await db.auth.signInWithPassword({
+    email: email.trim(),
+    password: password
+  });
+
+  if (error) throw error;
+
+  return data.session;
+}
+
+async function signup(name, email, password, role) {
+  if (!db) {
+    throw new Error("Account service is not ready. Please reload the page.");
+  }
+
+  const { data, error } = await db.auth.signUp({
+    email: email.trim(),
+    password: password,
+    options: {
+      emailRedirectTo: SITE_URL,
+      data: {
+        display_name: name.trim(),
+        role: role
+      }
+    }
+  });
+
+  if (error) throw error;
+
+  if (!data.session) {
+    authMessage(
+      "Your account has been created. Please check your email, including Spam, to confirm your account before logging in."
+    );
+  } else {
+    toast("Your account has been created successfully.");
+  }
+
+  return data;
+}
 let recoveryMode=false;
 $("authForm").addEventListener("submit",async e=>{
  e.preventDefault();

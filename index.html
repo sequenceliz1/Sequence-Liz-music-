@@ -1590,88 +1590,182 @@ let slmStarting=false;
 
 async function startApplication(session){
  if(slmStarting||!session?.user)return;
+
  slmStarting=true;
+
  try{
   currentUser=session.user;
+
   currentProfile={
-   display_name:currentUser.user_metadata?.display_name||currentUser.email?.split("@")[0]||"Member",
+   display_name:currentUser.user_metadata?.display_name||
+    currentUser.email?.split("@")[0]||"Member",
    avatar_url:null,
    account_type:currentUser.user_metadata?.role||"listener"
   };
+
   showApp();
-  isAdmin=["admin","super_admin"].includes(String(currentUser.app_metadata?.role||"").toLowerCase());
+
+  isAdmin=["admin","super_admin"].includes(
+   String(currentUser.app_metadata?.role||"").toLowerCase()
+  );
+
   const adminButton=$("adminNav");
-  if(adminButton)adminButton.classList.toggle("hidden",!isAdmin);
+  if(adminButton){
+   adminButton.classList.toggle("hidden",!isAdmin);
+  }
 
-  const allowedPages=new Set(["home","discover","charts","favourites","videos","shows","family","chats","familycharts","studio","pictureai","creations","upload","dashboard","earnings","promote","distribute","collaborations","profile","settings","help","admin","familySettings","chatSettings"]);
+  const allowedPages=new Set([
+   "home","discover","charts","favourites","videos","shows",
+   "family","chats","familycharts","studio","pictureai",
+   "creations","upload","dashboard","earnings","promote",
+   "distribute","collaborations","profile","settings",
+   "help","admin","familySettings","chatSettings"
+  ]);
+
   let lastPage="home";
+
   try{
-   const saved=sessionStorage.getItem("slm_last_page:"+currentUser.id);
-   if(saved&&allowedPages.has(saved))lastPage=saved;
+   const saved=sessionStorage.getItem(
+    "slm_last_page:"+currentUser.id
+   );
+
+   if(saved&&allowedPages.has(saved)){
+    lastPage=saved;
+   }
   }catch{}
+
   openPage(lastPage,false);
 
-  try{await ensureProfile();}catch(error){console.warn("Profile setup skipped:",error.message);}
-  try{await loadTracks();}catch(error){console.warn("Music catalogue could not load:",error.message);}
-  // Re-render the current page after profile/catalogue data has loaded.
+  try{
+   await ensureProfile();
+  }catch(error){
+   console.warn("Profile setup skipped:",error.message);
+  }
+
+  try{
+   await loadTracks();
+  }catch(error){
+   console.warn("Music catalogue could not load:",error.message);
+  }
+
   openPage(lastPage,false);
+
  }catch(error){
   console.error("SEQUENCE LIZ MUSIC startup error:",error);
-  showToast("You are signed in, but some content could not load. Open the menu or refresh later.");
+
+  showToast(
+   "You are signed in, but some content could not load. Open the menu or refresh later."
+  );
+
   $("authScreen")?.classList.add("hidden");
   $("app")?.classList.remove("hidden");
-  if($("content")&&!$("content").innerHTML)openPage("home",false);
- }finally{slmStarting=false;}
+
+  if($("content")&&!$("content").innerHTML){
+   openPage("home",false);
+  }
+
+ }finally{
+  slmStarting=false;
+ }
 }
+
 
 /* Authentication session check and recovery handling */
 async function initialiseApp(){
+
  try{
-  const{data,error}=await db.auth.getSession();
-  if(error)throw error;
 
-  const recovery=window.location.hash.includes("type=recovery");
+  /* Register authentication listener first */
+  db.auth.onAuthStateChange((event,session)=>{
 
-  if(recovery){
-   recoveryMode=true;
-   const auth=$("authScreen");
-   const app=$("app");
-   if(auth)auth.style.display="block";
-   if(app)app.style.display="none";
-
-   if($("authHeading"))$("authHeading").textContent="Update your password";
-   if($("loginBtn"))$("loginBtn").textContent="Update password";
-   if($("authMessage"))$("authMessage").textContent="Enter your new password below.";
-  }else if(data.session){
-   await startApplication(data.session);
-  }
-
-  db.auth.onAuthStateChange(async(event,session)=>{
    if(event==="PASSWORD_RECOVERY"){
+
+    recoveryMode=true;
+
     const auth=$("authScreen");
     const app=$("app");
+
     if(auth)auth.style.display="block";
     if(app)app.style.display="none";
-    if($("authHeading"))$("authHeading").textContent="Update your password";
-    if($("loginBtn"))$("loginBtn").textContent="Update password";
+
+    if($("authHeading")){
+     $("authHeading").textContent="Update your password";
+    }
+
+    if($("loginBtn")){
+     $("loginBtn").textContent="Update password";
+    }
+
+    if($("authMessage")){
+     $("authMessage").textContent="Enter your new password below.";
+    }
+
     return;
    }
 
    if(event==="SIGNED_IN"&&session){
-    await startApplication(session);
+
+    /* Run outside the Supabase auth callback */
+    setTimeout(()=>{
+     startApplication(session);
+    },0);
+
    }
 
    if(event==="SIGNED_OUT"){
     currentUser=null;
     location.reload();
    }
+
   });
 
+
+  /* Now check the existing session */
+  const{data,error}=await db.auth.getSession();
+
+  if(error)throw error;
+
+  const recovery=window.location.hash.includes("type=recovery");
+
+  if(recovery){
+
+   recoveryMode=true;
+
+   const auth=$("authScreen");
+   const app=$("app");
+
+   if(auth)auth.style.display="block";
+   if(app)app.style.display="none";
+
+   if($("authHeading")){
+    $("authHeading").textContent="Update your password";
+   }
+
+   if($("loginBtn")){
+    $("loginBtn").textContent="Update password";
+   }
+
+   if($("authMessage")){
+    $("authMessage").textContent="Enter your new password below.";
+   }
+
+  }else if(data.session){
+
+   await startApplication(data.session);
+
+  }
+
  }catch(error){
+
   console.error("Authentication startup error:",error);
-  showToast("Unable to connect to your account. Check your internet connection.");
+
+  showToast(
+   "Unable to connect to your account. Check your internet connection."
+  );
+
  }
 }
+
 
 if(initSupabase()){
  initialiseApp();

@@ -419,41 +419,108 @@ async function signup(name, email, password, role) {
   return data;
 }
 let recoveryMode=false;
-$("authForm").addEventListener("submit",async e=>{
- e.preventDefault();
- if(!db){authMessage("Account service is not ready. Check your connection and reload.");return;}
- const btn=authMode==="signup"?$("signupBtn"):$("loginBtn");
- const old=btn.textContent;
- btn.disabled=true;btn.textContent="Please wait…";
- try{
-  const email=$("email").value.trim();
-  const password=$("password").value;
-  if(recoveryMode){
-   if(password.length<6)throw new Error("Use at least 6 characters for your new password.");
-   const {error}=await db.auth.updateUser({password});
-   if(error)throw error;
-   recoveryMode=false;
-   history.replaceState(null,"",window.location.pathname+window.location.search);
-   $("authHeading").textContent="Welcome back";
-   setAuthMode("login");
-   authMessage("Password updated successfully. You can now log in.");
-   $("password").value="";
-   return;
+$("authForm").addEventListener("submit", async e => {
+  e.preventDefault();
+
+  if (!db) {
+    authMessage("Account service is not ready. Check your connection and reload.");
+    return;
   }
-  if(authMode==="signup"){
-   const name=$("username").value.trim();
-   if(!name)throw new Error("Enter your display name.");
-   if(!$("agreeTerms").checked)throw new Error("Please agree to the Terms & Conditions before creating an account.");
-   if(password.length<6)throw new Error("Your password must contain at least 6 characters.");
-   await signup(name,email,password,$("role").value);
-  }else{
-   await login(email,password);
-   const {data,error}=await db.auth.getSession();
-   if(error)throw error;
-   if(data.session)await startApplication(data.session);
+
+  const btn = authMode === "signup"
+    ? $("signupBtn")
+    : $("loginBtn");
+
+  if (!btn) {
+    authMessage("Authentication button could not be found.");
+    return;
   }
- }catch(err){console.error("Authentication:",err);authMessage(err.message||"Authentication failed. Please try again.");}
- finally{btn.disabled=false;btn.textContent=old;}
+
+  btn.disabled = true;
+  btn.textContent = "Please wait…";
+
+  try {
+    const email = $("email").value.trim();
+    const password = $("password").value;
+
+    // PASSWORD RECOVERY
+    if (recoveryMode) {
+      if (password.length < 6) {
+        throw new Error("Use at least 6 characters for your new password.");
+      }
+
+      const { error } = await db.auth.updateUser({ password });
+
+      if (error) throw error;
+
+      recoveryMode = false;
+
+      history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search
+      );
+
+      $("password").value = "";
+      $("authHeading").textContent = "Welcome back";
+
+      setAuthMode("login");
+
+      authMessage("Password updated successfully. You can now log in.");
+      return;
+    }
+
+    // CREATE ACCOUNT
+    if (authMode === "signup") {
+      const name = $("username").value.trim();
+      const role = $("role").value;
+
+      if (!name) {
+        throw new Error("Enter your display name.");
+      }
+
+      if (!$("agreeTerms").checked) {
+        throw new Error("Please agree to the Terms & Conditions before creating an account.");
+      }
+
+      if (password.length < 6) {
+        throw new Error("Your password must contain at least 6 characters.");
+      }
+
+      const result = await signup(name, email, password, role);
+
+      if (result.session) {
+        await startApplication(result.session);
+      }
+
+      return;
+    }
+
+    // LOG IN
+    const session = await login(email, password);
+
+    if (session) {
+      await startApplication(session);
+    }
+
+  } catch (err) {
+    console.error("Authentication:", err);
+
+    authMessage(
+      err.message || "Authentication failed. Please try again."
+    );
+
+  } finally {
+    btn.disabled = false;
+
+    if (recoveryMode) {
+      btn.textContent = "Update password";
+    } else if (authMode === "signup") {
+      btn.textContent = "Create account";
+    } else {
+      btn.textContent = "Log in";
+    }
+  }
 });
 $("forgotBtn").addEventListener("click",async()=>{const email=$("email").value.trim();if(!email){authMessage("Enter your email address first.");return;}$("forgotBtn").disabled=true;try{const{error}=await db.auth.resetPasswordForEmail(email,{redirectTo:SITE_URL});if(error)throw error;authMessage("If the account exists, a reset email has been sent. Check Inbox and Spam.");}catch(e){authMessage(e.message);}finally{$("forgotBtn").disabled=false;}});
 function closeMenu(preserveHistory = false){

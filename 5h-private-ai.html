@@ -1270,4 +1270,695 @@ th {
 
 
       <!-- PART 3 CONTINUES HERE -->
+            <!-- =================================
+           CONNECTIONS CENTRE
+      ================================== -->
+
+      <section class="page" id="page-connections">
+
+        <div class="page-heading">
+          <h1>Connections Centre</h1>
+          <p>
+            Connect the AI engine, frontend repositories, backend database,
+            hosting services, payment systems and development tools.
+          </p>
+        </div>
+
+        <div class="notice">
+          SECURITY NOTICE: Never enter passwords, private API keys or secret
+          tokens into ordinary chat messages or browser storage. Connections
+          must use authorised provider authentication and secure
+          server-side credential storage.
+        </div>
+
+        <div class="card-grid">
+
+          <!-- AI MODEL -->
+
+          <div class="card connection-card">
+
+            <div class="card-icon">🧠</div>
+
+            <h3>AI Model / GPT Connection</h3>
+
+            <p>
+              Connect an authorised AI provider to power conversations,
+              reasoning, coding assistance, business planning and other
+              intelligent tasks.
+            </p>
+
+            <span class="connection-state" id="aiConnectionStatus">
+              Not connected
+            </span>
+
+            <div class="btn-row">
+              <button class="btn btn-primary"
+                      onclick="showConnectionInfo('AI Model / GPT')">
+                Connect AI Model
+              </button>
+            </div>
+
+          </div>
+
+
+          <!-- GITHUB -->
+
+          <div class="card connection-card">
+
+            <div class="card-icon">💻</div>
+
+            <h3>GitHub Frontend Connection</h3>
+
+            <p>
+              Authorise access to selected repositories for inspecting
+              source code, creating files, editing code, saving commits
+              and reviewing project history.
+            </p>
+
+            <span class="connection-state" id="githubConnectionStatus">
+              Not connected
+            </span>
+
+            <div class="btn-row">
+              <button class="btn btn-primary"
+                      onclick="showConnectionInfo('GitHub')">
+                Connect GitHub
+              </button>
+            </div>
+
+          </div>
+
+
+          <!-- SUPABASE -->
+
+          <div class="card connection-card">
+
+            <div class="card-icon">🗄️</div>
+
+            <h3>Supabase Backend Connection</h3>
+
+            <p>
+              Prepare authorised access to databases, authentication,
+              storage buckets, database migrations, security policies
+              and Edge Functions.
+            </p>
+
+            <span class="connection-state" id="supabaseConnectionStatus">
+              Not connected
+            </span>
+
+            <div class="btn-row">
+              <button class="btn btn-primary"
+                      onclick="showConnectionInfo('Supabase')">
+                Connect Supabase
+              </button>
+            </div>
+
+          </div>
+
+
+          <!-- HOSTING -->
+
+          <div class="card connection-card">
+
+            <div class="card-icon">☁️</div>
+
+            <h3>Website Hosting Connection</h3>
+
+            <p>
+              Connect authorised hosting services to prepare website
+              deployments, inspect deployment status and manage
+              approved releases.
+            </p>
+
+            <span class="connection-state" id="hostingConnectionStatus">
+              Not connected
+            </span>
+
+            <div class="btn-row">
+              <button class="btn btn-primary"
+                      onclick="showConnectionInfo('Website Hosting')">
+                Connect Hosting
+              </button>
+            </div>
+
+          </div>
+
+
+          <!-- FLUTTERWAVE -->
+
+          <div class="card connection-card">
+
+            <div class="card-icon">💳</div>
+
+            <h3>Flutterwave Connection</h3>
+
+            <p>
+              Prepare secure payment integration for transaction
+              inspection, incoming payments, transfers, refunds,
+              settlements and reconciliation.
+            </p>
+
+            <span class="connection-state" id="flutterwaveConnectionStatus">
+              Not connected
+            </span>
+
+            <div class="btn-row">
+              <button class="btn btn-primary"
+                      onclick="showConnectionInfo('Flutterwave')">
+                Connect Flutterwave
+              </button>
+            </div>
+
+          </div>
+
+
+          <!-- OTHER TOOLS -->
+
+          <div class="card connection-card">
+
+            <div class="card-icon">🛠️</div>
+
+            <h3>Other Development Tools</h3>
+
+            <p>
+              Prepare integrations for cloud development environments,
+              automated browser testing, email services, file storage,
+              monitoring and error reporting.
+            </p>
+
+            <span class="connection-state">
+              Not configured
+            </span>
+
+            <div class="btn-row">
+              <button class="btn"
+                      onclick="showConnectionInfo('Other Development Tools')">
+                Configure Tools
+              </button>
+            </div>
+
+          </div>
+
+        </div>
+
+
+        <div class="card" style="margin-top:18px">
+
+          <h3>Connection Security Requirements</h3>
+
+          <div class="notice">
+            Every external connection must be authorised by the account
+            owner. Tokens and private keys must be stored on a secure
+            backend, never inside this HTML file.
+          </div>
+
+          <div class="table-wrap">
+            <table>
+
+              <thead>
+                <tr>
+                  <th>Service</th>
+                  <th>Required Connection</th>
+                  <th>Security Requirement</th>
+                </tr>
+              </thead>
+
+              <tbody>
+
+                <tr>
+                  <td>AI Provider</td>
+                  <td>API integration</td>
+                  <td>Server-side secret storage</td>
+                </tr>
+
+                <tr>
+                  <td>GitHub</td>
+                  <td>GitHub App or OAuth</td>
+                  <td>Limited repository permissions</td>
+                </tr>
+
+                <tr>
+                  <td>Supabase</td>
+                  <td>Authorised API access</td>
+                  <td>Protected backend operations</td>
+                </tr>
+
+                <tr>
+                  <td>Hosting</td>
+                  <td>Official provider API/OAuth</td>
+                  <td>Restricted deployment permissions</td>
+                </tr>
+
+                <tr>
+                  <td>Flutterwave</td>
+                  <td>Official payment API</td>
+                  <td>Private credentials and transaction audit</td>
+                </tr>
+
+              </tbody>
+
+            </table>
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <!-- =================================
+           DEVELOPMENT AND OPERATIONS
+      ================================== -->
+
+      <section class="page" id="page-development">
+
+        <div class="page-heading">
+
+          <h1>Development & Operations Centre</h1>
+
+          <p>
+            Central workspace for authorised software development,
+            frontend and backend maintenance, testing, debugging,
+            deployment and project management.
+          </p>
+
+        </div>
+
+
+        <div class="notice">
+          These are development controls and project-planning interfaces.
+          Actual repository editing, database changes, terminal execution,
+          automated testing and deployment require connected backend
+          services and explicit authorisation.
+        </div>
+
+
+        <div class="card-grid">
+
+          <div class="card">
+
+            <div class="card-icon">🧩</div>
+
+            <h3>Frontend Development</h3>
+
+            <p>
+              Inspect HTML, CSS and JavaScript, develop new features,
+              repair interface problems and manage approved code changes.
+            </p>
+
+            <button class="btn"
+                    onclick="showOperationInfo('Frontend Development')">
+              Open Frontend Tools
+            </button>
+
+          </div>
+
+
+          <div class="card">
+
+            <div class="card-icon">🗄️</div>
+
+            <h3>Backend Development</h3>
+
+            <p>
+              Plan database structures, authentication, storage,
+              APIs, security policies and server-side functions.
+            </p>
+
+            <button class="btn"
+                    onclick="showOperationInfo('Backend Development')">
+              Open Backend Tools
+            </button>
+
+          </div>
+
+
+          <div class="card">
+
+            <div class="card-icon">🔍</div>
+
+            <h3>Code Inspection & Debugging</h3>
+
+            <p>
+              Review project files, identify syntax errors, diagnose
+              missing functions and prepare corrections.
+            </p>
+
+            <button class="btn"
+                    onclick="showOperationInfo('Code Inspection and Debugging')">
+              Start Inspection
+            </button>
+
+          </div>
+
+
+          <div class="card">
+
+            <div class="card-icon">🧪</div>
+
+            <h3>Testing Centre</h3>
+
+            <p>
+              Prepare functional tests, mobile responsiveness checks,
+              authentication tests and automated browser testing.
+            </p>
+
+            <button class="btn"
+                    onclick="showOperationInfo('Testing Centre')">
+              Open Testing Centre
+            </button>
+
+          </div>
+
+
+          <div class="card">
+
+            <div class="card-icon">🚀</div>
+
+            <h3>Deployment Management</h3>
+
+            <p>
+              Prepare approved releases, review deployment status,
+              check production health and manage rollbacks.
+            </p>
+
+            <button class="btn"
+                    onclick="showOperationInfo('Deployment Management')">
+              Open Deployment Centre
+            </button>
+
+          </div>
+
+
+          <div class="card">
+
+            <div class="card-icon">🛡️</div>
+
+            <h3>Backup & Recovery</h3>
+
+            <p>
+              Plan source-code backups, database backups, version
+              history, audit records and recovery procedures.
+            </p>
+
+            <button class="btn"
+                    onclick="showOperationInfo('Backup and Recovery')">
+              Open Backup Centre
+            </button>
+
+          </div>
+
+        </div>
+
+
+        <div class="card" style="margin-top:18px">
+
+          <h3>Development Instructions</h3>
+
+          <p>
+            Describe the software change you want 5H to investigate
+            or prepare.
+          </p>
+
+          <div class="form-group">
+
+            <label for="developmentProject">
+              Select Project
+            </label>
+
+            <select class="form-control" id="developmentProject">
+
+              <option value="SEQUENCE LIZ MUSIC">
+                SEQUENCE LIZ MUSIC
+              </option>
+
+              <option value="5H PRIVATE AI">
+                5H PRIVATE AI
+              </option>
+
+              <option value="CLIENT PROJECT">
+                Client Project
+              </option>
+
+              <option value="NEW PROJECT">
+                New Project
+              </option>
+
+            </select>
+
+          </div>
+
+
+          <div class="form-group">
+
+            <label for="developmentTask">
+              Development Instruction
+            </label>
+
+            <textarea
+              class="form-control"
+              id="developmentTask"
+              placeholder="Example: Inspect the Artist Music page, identify why the music player is not loading and prepare a safe correction.">
+            </textarea>
+
+          </div>
+
+
+          <div class="form-group">
+
+            <label for="developmentPriority">
+              Priority
+            </label>
+
+            <select class="form-control" id="developmentPriority">
+
+              <option value="Normal">Normal</option>
+
+              <option value="High">High</option>
+
+              <option value="Critical">Critical</option>
+
+            </select>
+
+          </div>
+
+
+          <div class="btn-row">
+
+            <button class="btn btn-primary"
+                    onclick="submitDevelopmentTask()">
+              Submit Development Task
+            </button>
+
+            <button class="btn"
+                    onclick="clearDevelopmentTask()">
+              Clear
+            </button>
+
+          </div>
+
+          <div id="developmentTaskMessage"
+               class="form-help"></div>
+
+        </div>
+
+
+        <div class="card" style="margin-top:18px">
+
+          <h3>Change Protection Rules</h3>
+
+          <div class="notice success">
+            Before changing an existing production project, the intended
+            process is to inspect the current version, create a backup,
+            prepare the changes, test them and obtain approval before
+            deployment.
+          </div>
+
+          <ul style="color:var(--muted);font-size:12px;line-height:2">
+
+            <li>Do not overwrite existing production code without approval.</li>
+
+            <li>Keep a recoverable version of important project files.</li>
+
+            <li>Review database migrations before applying them.</li>
+
+            <li>Test changes before deploying them to production.</li>
+
+            <li>Record important operations in an audit log.</li>
+
+            <li>Require explicit approval for destructive operations.</li>
+
+            <li>Keep each client's files and credentials isolated.</li>
+
+          </ul>
+
+        </div>
+
+      </section>
+
+
+      <!-- =================================
+           FILES AND MEDIA CENTRE
+      ================================== -->
+
+      <section class="page" id="page-files">
+
+        <div class="page-heading">
+
+          <h1>Files & Media Centre</h1>
+
+          <p>
+            Select and organise documents, images, videos, audio,
+            music and other project resources.
+          </p>
+
+        </div>
+
+
+        <div class="notice">
+          Files selected here can be listed by this browser interface.
+          They are not automatically uploaded to cloud storage. A secure
+          storage backend must be connected before remote file storage
+          and processing become available.
+        </div>
+
+
+        <div class="card-grid">
+
+          <div class="card">
+
+            <div class="card-icon">📄</div>
+
+            <h3>Documents & Other Files</h3>
+
+            <p>Select project documents and other supported files.</p>
+
+            <button class="btn"
+                    onclick="document.getElementById('generalFiles').click()">
+              Select Files
+            </button>
+
+            <input type="file" id="generalFiles" hidden multiple
+                   onchange="handleGeneralFiles(this.files)">
+
+          </div>
+
+
+          <div class="card">
+
+            <div class="card-icon">🖼️</div>
+
+            <h3>Pictures & Images</h3>
+
+            <p>Select reference pictures, designs and visual assets.</p>
+
+            <button class="btn"
+                    onclick="document.getElementById('generalImages').click()">
+              Select Pictures
+            </button>
+
+            <input type="file" id="generalImages" hidden multiple
+                   accept="image/*"
+                   onchange="handleGeneralFiles(this.files)">
+
+          </div>
+
+
+          <div class="card">
+
+            <div class="card-icon">🎬</div>
+
+            <h3>Videos</h3>
+
+            <p>Select video references and screen recordings.</p>
+
+            <button class="btn"
+                    onclick="document.getElementById('generalVideos').click()">
+              Select Videos
+            </button>
+
+            <input type="file" id="generalVideos" hidden multiple
+                   accept="video/*"
+                   onchange="handleGeneralFiles(this.files)">
+
+          </div>
+
+
+          <div class="card">
+
+            <div class="card-icon">🎵</div>
+
+            <h3>Music & Audio</h3>
+
+            <p>Select music, recordings, voice notes and audio references.</p>
+
+            <button class="btn"
+                    onclick="document.getElementById('generalAudio').click()">
+              Select Audio
+            </button>
+
+            <input type="file" id="generalAudio" hidden multiple
+                   accept="audio/*"
+                   onchange="handleGeneralFiles(this.files)">
+
+          </div>
+
+        </div>
+
+
+        <div class="card" style="margin-top:18px">
+
+          <h3>Selected Project Files</h3>
+
+          <p>
+            The list below displays files selected during this browser
+            session. Selecting a file does not grant 5H permanent access
+            to it.
+          </p>
+
+          <div id="generalFileList"
+               style="margin-top:15px">
+
+            <p class="form-help">
+              No files selected.
+            </p>
+
+          </div>
+
+          <div class="btn-row">
+
+            <button class="btn btn-danger"
+                    onclick="clearGeneralFiles()">
+              Clear Selected Files
+            </button>
+
+          </div>
+
+        </div>
+
+
+        <div class="card" style="margin-top:18px">
+
+          <h3>File Security</h3>
+
+          <ul style="color:var(--muted);font-size:12px;line-height:2">
+
+            <li>Do not upload passwords or private account credentials.</li>
+
+            <li>Only upload files you own or have permission to use.</li>
+
+            <li>Keep private client files separated by project.</li>
+
+            <li>Use protected cloud storage for confidential files.</li>
+
+            <li>Set file-size limits and validate file types on the backend.</li>
+
+          </ul>
+
+        </div>
+
+      </section>
+
+
+      <!-- PART 4 CONTINUES HERE -->
       

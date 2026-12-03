@@ -3121,4 +3121,801 @@ th {
 
 
 <!-- PART 6 CONTINUES HERE -->
+<script>
+"use strict";
+
+/* =========================================================
+   5H PRIVATE AI — APPLICATION JAVASCRIPT
+========================================================= */
+
+const $ = (id) => document.getElementById(id);
+
+const STORAGE = {
+  sessions: "fiveh_messages_v1",
+  projects: "fiveh_projects_v1",
+  tasks: "fiveh_tasks_v1",
+  settings: "fiveh_settings_v1"
+};
+
+let currentSession = {
+  id: String(Date.now()),
+  title: "New conversation",
+  updatedAt: new Date().toISOString(),
+  messages: []
+};
+
+let selectedChatFiles = [];
+let selectedBusinessFiles = [];
+let selectedGeneralFiles = [];
+
+let mediaRecorder = null;
+let mediaStream = null;
+let recordingChunks = [];
+let recordingInProgress = false;
+let speechRecognition = null;
+let speechTarget = "chat";
+let microphoneRequestInProgress = false;
+
+
+/* =========================================================
+   SAFE LOCAL STORAGE
+========================================================= */
+
+function readStorage(key, fallback) {
+  try {
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) : fallback;
+  } catch (error) {
+    console.warn("Storage read failed:", error);
+    return fallback;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (error) {
+    console.error("Storage write failed:", error);
+    return false;
+  }
+}
+
+function showStorageError() {
+  openAppModal(
+    "Browser storage unavailable",
+    "This browser could not save your information. Check your browser storage settings and available space."
+  );
+}
+
+
+/* =========================================================
+   NAVIGATION
+========================================================= */
+
+const pageTitles = {
+  chat: "Message Session",
+  business: "Business Website",
+  clients: "Client Management",
+  connections: "Connections Centre",
+  development: "Development & Operations",
+  files: "Files & Media",
+  sequence: "SEQUENCE LIZ MUSIC",
+  finance: "Flutterwave Finance Centre",
+  admin: "Owner Administration",
+  history: "Conversation History",
+  voice: "Voice Companion",
+  settings: "Settings & Security"
+};
+
+function showPage(pageName) {
+  const page = $("page-" + pageName);
+
+  if (!page) {
+    console.warn("Page not found:", pageName);
+    return;
+  }
+
+  document.querySelectorAll(".page").forEach((item) => {
+    item.classList.remove("active");
+  });
+
+  page.classList.add("active");
+
+  document.querySelectorAll(".nav-button[data-page]").forEach((button) => {
+    button.classList.toggle(
+      "active",
+      button.dataset.page === pageName
+    );
+  });
+
+  if ($("pageTitle")) {
+    $("pageTitle").textContent =
+      pageTitles[pageName] || "5H Private AI";
+  }
+
+  if (window.innerWidth <= 800) {
+    document.querySelector(".sidebar")?.classList.remove("open");
+  }
+
+  if (pageName === "history") refreshHistory();
+  if (pageName === "clients") refreshClientProjectList();
+}
+
+function toggleSidebar() {
+  const sidebar = document.querySelector(".sidebar");
+  if (!sidebar) return;
+
+  if (window.innerWidth <= 800) {
+    sidebar.classList.toggle("open");
+  } else {
+    sidebar.classList.toggle("collapsed");
+  }
+}
+
+
+/* =========================================================
+   MESSAGE DISPLAY
+========================================================= */
+
+function renderMessage(message) {
+  const container = $("chatMessages");
+  if (!container) return;
+
+  const row = document.createElement("div");
+
+  row.className =
+    "message-row " +
+    (message.role === "user"
+      ? "user-message"
+      : "assistant-message");
+
+  const avatar = document.createElement("div");
+  avatar.className = "message-avatar";
+  avatar.textContent = message.role === "user" ? "YOU" : "5H";
+
+  const body = document.createElement("div");
+  body.className = "message-body";
+
+  const label = document.createElement("div");
+  label.className = "message-label";
+  label.textContent =
+    message.role === "user" ? "You" : "5H Private AI";
+
+  const text = document.createElement("div");
+  text.className = "message-text";
+  text.style.whiteSpace = "pre-wrap";
+  text.textContent = message.text || "";
+
+  body.appendChild(label);
+  body.appendChild(text);
+
+  if (message.attachmentNames && message.attachmentNames.length) {
+    const attachments = document.createElement("div");
+    attachments.className = "message-attachments";
+    attachments.textContent =
+      "Selected attachments: " +
+      message.attachmentNames.join(", ");
+
+    body.appendChild(attachments);
+  }
+
+  if (message.audioUrl) {
+    const audio = document.createElement("audio");
+    audio.controls = true;
+    audio.src = message.audioUrl;
+    audio.style.display = "block";
+    audio.style.maxWidth = "100%";
+    audio.style.marginTop = "10px";
+    body.appendChild(audio);
+  }
+
+  row.appendChild(avatar);
+  row.appendChild(body);
+  container.appendChild(row);
+}
+
+function renderCurrentMessages() {
+  const container = $("chatMessages");
+  if (!container) return;
+
+  container.replaceChildren();
+
+  currentSession.messages.forEach(renderMessage);
+
+  if ($("chatWelcome")) {
+    $("chatWelcome").style.display =
+      currentSession.messages.length ? "none" : "";
+  }
+
+  container.scrollTop = container.scrollHeight;
+}
+
+function addMessage(role, text, extra = {}) {
+  const message = {
+    id: String(Date.now()) +
+      Math.random().toString(16).slice(2),
+    role,
+    text: String(text || ""),
+    createdAt: new Date().toISOString(),
+    ...extra
+  };
+
+  currentSession.messages.push(message);
+  currentSession.updatedAt = new Date().toISOString();
+
+  if (
+    currentSession.title === "New conversation" &&
+    role === "user" &&
+    text.trim()
+  ) {
+    currentSession.title = text.trim().slice(0, 45);
+  }
+
+  renderCurrentMessages();
+  saveCurrentSession();
+
+  return message;
+}
+
+
+/* =========================================================
+   CONVERSATION HISTORY
+========================================================= */
+
+function getSessions() {
+  return readStorage(STORAGE.sessions, []);
+}
+
+function saveCurrentSession() {
+  if (!currentSession.messages.length) return;
+
+  const sessions = getSessions();
+
+  const index = sessions.findIndex(
+    (item) => item.id === currentSession.id
+  );
+
+  if (index >= 0) {
+    sessions[index] = currentSession;
+  } else {
+    sessions.unshift(currentSession);
+  }
+
+  const saved = writeStorage(
+    STORAGE.sessions,
+    sessions.slice(0, 100)
+  );
+
+  if (!saved) showStorageError();
+}
+
+function newChat() {
+  saveCurrentSession();
+
+  currentSession = {
+    id: String(Date.now()),
+    title: "New conversation",
+    updatedAt: new Date().toISOString(),
+    messages: []
+  };
+
+  selectedChatFiles = [];
+
+  if ($("messageInput")) {
+    $("messageInput").value = "";
+  }
+
+  if ($("selectedFiles")) {
+    $("selectedFiles").textContent = "";
+  }
+
+  renderCurrentMessages();
+  showPage("chat");
+}
+
+function openSavedSession(sessionId) {
+  saveCurrentSession();
+
+  const session = getSessions().find(
+    (item) => item.id === sessionId
+  );
+
+  if (!session) return;
+
+  currentSession = session;
+  renderCurrentMessages();
+  showPage("chat");
+}
+
+function refreshHistory() {
+  const list = $("historyList");
+  if (!list) return;
+
+  list.replaceChildren();
+
+  const sessions = getSessions();
+
+  if (!sessions.length) {
+    const empty = document.createElement("p");
+    empty.textContent =
+      "Your saved conversations will appear here.";
+
+    list.appendChild(empty);
+    return;
+  }
+
+  sessions.forEach((session) => {
+    const item = document.createElement("div");
+    item.className = "history-item";
+
+    const openButton = document.createElement("button");
+    openButton.type = "button";
+    openButton.className = "btn";
+    openButton.textContent =
+      session.title || "Conversation";
+
+    openButton.addEventListener("click", () => {
+      openSavedSession(session.id);
+    });
+
+    const date = document.createElement("small");
+    date.textContent = session.updatedAt
+      ? new Date(session.updatedAt).toLocaleString()
+      : "";
+
+    item.appendChild(openButton);
+    item.appendChild(date);
+
+    list.appendChild(item);
+  });
+}
+
+
+/* =========================================================
+   SEND MESSAGE
+========================================================= */
+
+function sendMessage() {
+  const input = $("messageInput");
+  if (!input) return;
+
+  const message = input.value.trim();
+
+  if (!message && !selectedChatFiles.length) return;
+
+  const attachmentNames = selectedChatFiles.map(
+    (file) => file.name
+  );
+
+  addMessage(
+    "user",
+    message || "I attached files.",
+    { attachmentNames }
+  );
+
+  input.value = "";
+  selectedChatFiles = [];
+
+  if ($("selectedFiles")) {
+    $("selectedFiles").textContent = "";
+  }
+
+  addMessage(
+    "assistant",
+    "Your message has been saved in this browser's local conversation history. An AI model is not connected yet, so I cannot generate an AI answer or analyse the attached files. Connect an AI provider through the secure 5H backend to activate AI responses."
+  );
+}
+
+
+/* =========================================================
+   FILE SELECTION
+========================================================= */
+
+function formatFileSize(bytes) {
+  if (bytes < 1024) return bytes + " bytes";
+
+  if (bytes < 1024 * 1024) {
+    return (bytes / 1024).toFixed(1) + " KB";
+  }
+
+  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+}
+
+function displayFileList(element, files, prefix = "") {
+  if (!element) return;
+
+  element.replaceChildren();
+
+  if (!files.length) {
+    element.textContent = prefix || "No files selected.";
+    return;
+  }
+
+  files.forEach((file) => {
+    const line = document.createElement("div");
+    line.className = "file-list-item";
+
+    line.textContent =
+      file.name + " — " + formatFileSize(file.size);
+
+    element.appendChild(line);
+  });
+}
+
+function handleSelectedFiles(files) {
+  selectedChatFiles = selectedChatFiles.concat(
+    Array.from(files || [])
+  );
+
+  displayFileList(
+    $("selectedFiles"),
+    selectedChatFiles,
+    "No attachments selected."
+  );
+}
+
+function handleBusinessFiles(files) {
+  selectedBusinessFiles = selectedBusinessFiles.concat(
+    Array.from(files || [])
+  );
+
+  displayFileList(
+    $("businessFileList"),
+    selectedBusinessFiles,
+    "No project reference files selected."
+  );
+}
+
+function handleGeneralFiles(files) {
+  selectedGeneralFiles = selectedGeneralFiles.concat(
+    Array.from(files || [])
+  );
+
+  displayFileList(
+    $("generalFileList"),
+    selectedGeneralFiles,
+    "No files selected."
+  );
+}
+
+function clearGeneralFiles() {
+  selectedGeneralFiles = [];
+
+  [
+    "generalFiles",
+    "generalImages",
+    "generalVideos",
+    "generalAudio"
+  ].forEach((id) => {
+    if ($(id)) $(id).value = "";
+  });
+
+  displayFileList($("generalFileList"), []);
+}
+
+
+/* =========================================================
+   BUSINESS WEBSITE PROJECTS
+========================================================= */
+
+function getProjects() {
+  return readStorage(STORAGE.projects, []);
+}
+
+function saveBusinessProject() {
+  const clientName =
+    $("businessClientName")?.value.trim() || "";
+
+  const projectName =
+    $("businessProjectName")?.value.trim() || "";
+
+  const category =
+    $("businessCategory")?.value || "";
+
+  const description =
+    $("businessDescription")?.value.trim() || "";
+
+  const pages =
+    $("businessPages")?.value.trim() || "";
+
+  const rules =
+    $("businessRules")?.value.trim() || "";
+
+  const integrations =
+    $("businessIntegrations")?.value.trim() || "";
+
+  if (!clientName || !projectName) {
+    if ($("businessSaveMessage")) {
+      $("businessSaveMessage").textContent =
+        "Please enter the client name and project name.";
+    }
+    return;
+  }
+
+  const projects = getProjects();
+
+  const project = {
+    id: String(Date.now()),
+    clientName,
+    projectName,
+    category,
+    description,
+    pages,
+    rules,
+    integrations,
+
+    selectedFiles: selectedBusinessFiles.map((file) => ({
+      name: file.name,
+      size: file.size,
+      type: file.type
+    })),
+
+    createdAt: new Date().toISOString(),
+
+    status: "Brief saved locally — not yet developed"
+  };
+
+  projects.unshift(project);
+
+  if (!writeStorage(STORAGE.projects, projects)) {
+    showStorageError();
+    return;
+  }
+
+  if ($("businessSaveMessage")) {
+    $("businessSaveMessage").textContent =
+      "Project brief saved in this browser. It has not been uploaded or developed.";
+  }
+
+  selectedBusinessFiles = [];
+
+  displayFileList($("businessFileList"), []);
+
+  refreshClientProjectList();
+}
+
+function clearBusinessForm() {
+  [
+    "businessClientName",
+    "businessProjectName",
+    "businessCategory",
+    "businessDescription",
+    "businessPages",
+    "businessRules",
+    "businessIntegrations",
+    "businessReferenceFiles"
+  ].forEach((id) => {
+    if ($(id)) $(id).value = "";
+  });
+
+  selectedBusinessFiles = [];
+
+  displayFileList($("businessFileList"), []);
+
+  if ($("businessSaveMessage")) {
+    $("businessSaveMessage").textContent = "";
+  }
+}
+
+function refreshClientProjectList() {
+  const list = $("clientProjectList");
+  if (!list) return;
+
+  list.replaceChildren();
+
+  const projects = getProjects();
+
+  if (!projects.length) {
+    const empty = document.createElement("p");
+
+    empty.textContent =
+      "No client projects have been saved in this browser yet.";
+
+    list.appendChild(empty);
+    return;
+  }
+
+  projects.forEach((project) => {
+    const card = document.createElement("div");
+    card.className = "card";
+
+    const heading = document.createElement("h3");
+    heading.textContent = project.projectName;
+
+    const client = document.createElement("p");
+    client.textContent = "Client: " + project.clientName;
+
+    const category = document.createElement("p");
+    category.textContent =
+      "Category: " + (project.category || "Not specified");
+
+    const status = document.createElement("small");
+    status.textContent = project.status;
+
+    card.appendChild(heading);
+    card.appendChild(client);
+    card.appendChild(category);
+    card.appendChild(status);
+
+    list.appendChild(card);
+  });
+}
+
+
+/* =========================================================
+   MODAL SYSTEM
+========================================================= */
+
+function openAppModal(title, message) {
+  const modal = $("appModal");
+
+  if (!modal) {
+    alert(title + "\n\n" + message);
+    return;
+  }
+
+  if ($("appModalTitle")) {
+    $("appModalTitle").textContent = title;
+  }
+
+  if ($("appModalBody")) {
+    $("appModalBody").textContent = message;
+  }
+
+  modal.classList.add("show");
+  modal.setAttribute("aria-hidden", "false");
+}
+
+function closeAppModal() {
+  const modal = $("appModal");
+  if (!modal) return;
+
+  modal.classList.remove("show");
+  modal.setAttribute("aria-hidden", "true");
+}
+
+function closeModalFromBackdrop(event) {
+  if (event.target === $("appModal")) {
+    closeAppModal();
+  }
+}
+
+
+/* =========================================================
+   CONNECTIONS CENTRE
+========================================================= */
+
+function showConnectionInfo(service) {
+  const information = {
+    ai: {
+      title: "AI Model Connection",
+      message:
+        "An AI provider must be selected and configured. Its secret API key must be stored on the secure 5H backend, never in this HTML file, browser storage or a public GitHub repository. A backend endpoint is also required before AI responses can work."
+    },
+
+    github: {
+      title: "GitHub Connection",
+      message:
+        "GitHub access requires an approved GitHub App or OAuth integration, a secure callback and server-side token storage. Repository permissions should be limited to the repositories you authorise. No GitHub account has been connected by this button."
+    },
+
+    supabase: {
+      title: "Supabase Connection",
+      message:
+        "Supabase integration requires a secure backend connection and properly scoped credentials. Database changes, SQL migrations, storage operations and Edge Function deployments must be authorised and logged. Never place a service-role key in this frontend."
+    },
+
+    hosting: {
+      title: "Hosting Connection",
+      message:
+        "Hosting deployment requires an official hosting-provider API or OAuth integration, a secure backend and permission for the selected project. This page has not connected to Vercel, Netlify or another hosting provider."
+    },
+
+    flutterwave: {
+      title: "Flutterwave Connection",
+      message:
+        "Flutterwave must be connected through a secure backend. Secret keys must never be entered into this page or stored in browser storage. Financial records can be reconciled after the backend is configured. Payouts, refunds and transfers must require explicit owner approval."
+    }
+  };
+
+  const item = information[service] || {
+    title: "Connection Requirements",
+    message:
+      "This connection needs an approved provider integration and secure backend configuration."
+  };
+
+  openAppModal(item.title, item.message);
+}
+
+
+/* =========================================================
+   DEVELOPMENT & OPERATIONS
+========================================================= */
+
+function showOperationInfo(operation) {
+  const messages = {
+    development:
+      "The development control centre is currently a frontend prototype. Real code editing requires authorised GitHub access, a secure development worker, backups, automated tests and deployment permissions.",
+
+    testing:
+      "Automated website testing requires a configured browser automation service such as Playwright running in a secure backend environment. No live tests are being executed from this page.",
+
+    deployment:
+      "Deployment requires a connected hosting provider and an authorised project. Production deployment must follow code review, backups, tests and your approval.",
+
+    backup:
+      "Backups must be implemented on the backend and stored separately from the production environment. This page has not created a backup.",
+
+    security:
+      "Security operations require backend authentication, access controls, audit logging and server-side enforcement. Do not place passwords, API keys or secret tokens in this page."
+  };
+
+  openAppModal(
+    "Development & Operations",
+    messages[operation] ||
+    "This operation requires a secure backend and authorised connections."
+  );
+}
+
+function getTasks() {
+  return readStorage(STORAGE.tasks, []);
+}
+
+function saveTask(type, description, priority = "Normal") {
+  if (!description.trim()) return false;
+
+  const tasks = getTasks();
+
+  tasks.unshift({
+    id: String(Date.now()),
+    type,
+    description,
+    priority,
+    createdAt: new Date().toISOString(),
+    status: "Saved locally — not executed"
+  });
+
+  return writeStorage(STORAGE.tasks, tasks);
+}
+
+function submitDevelopmentTask() {
+  const description =
+    $("developmentTask")?.value.trim() || "";
+
+  const priority =
+    $("developmentPriority")?.value || "Normal";
+
+  if (!description) {
+    if ($("developmentTaskMessage")) {
+      $("developmentTaskMessage").textContent =
+        "Describe the development task first.";
+    }
+    return;
+  }
+
+  const saved = saveTask(
+    "Development",
+    description,
+    priority
+  );
+
+  if ($("developmentTaskMessage")) {
+    $("developmentTaskMessage").textContent = saved
+      ? "Task request saved locally. No code has been changed or deployed."
+      : "Could not save this task. Check browser storage.";
+  }
+}
+
+function clearDevelopmentTask() {
+  if ($("developmentTask")) {
+    $("developmentTask").value = "";
+  }
+
+  if ($("developmentTaskMessage")) {
+    $("developmentTaskMessage").textContent = "";
+  }
+}
+
+/* PART 6B CONTINUES BELOW — DO NOT CLOSE THE SCRIPT YET */
   

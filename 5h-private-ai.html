@@ -3918,4 +3918,617 @@ function clearDevelopmentTask() {
 }
 
 /* PART 6B CONTINUES BELOW — DO NOT CLOSE THE SCRIPT YET */
-  
+/* =========================================================
+   SEQUENCE LIZ MUSIC OWNER OPERATIONS
+========================================================= */
+
+function createSequenceTask() {
+  const input = $("sequenceInstruction");
+  if (!input) return;
+
+  if (!input.value.trim()) {
+    if ($("sequenceTaskMessage")) {
+      $("sequenceTaskMessage").textContent =
+        "Enter the SEQUENCE LIZ MUSIC task first.";
+    }
+    return;
+  }
+
+  submitSequenceInstruction();
+}
+
+function submitSequenceInstruction() {
+  const description =
+    $("sequenceInstruction")?.value.trim() || "";
+
+  if (!description) return;
+
+  const saved = saveTask(
+    "SEQUENCE LIZ MUSIC",
+    description
+  );
+
+  if ($("sequenceTaskMessage")) {
+    $("sequenceTaskMessage").textContent = saved
+      ? "Instruction saved locally. The live music platform has not been accessed or changed."
+      : "Could not save the instruction.";
+  }
+}
+
+
+/* =========================================================
+   FLUTTERWAVE FINANCE CENTRE
+========================================================= */
+
+function submitFinanceTask() {
+  const description =
+    $("financeTask")?.value.trim() || "";
+
+  if (!description) {
+    if ($("financeTaskMessage")) {
+      $("financeTaskMessage").textContent =
+        "Enter the financial investigation or report you want prepared.";
+    }
+    return;
+  }
+
+  const saved = saveTask(
+    "Flutterwave Finance",
+    description
+  );
+
+  if ($("financeTaskMessage")) {
+    $("financeTaskMessage").textContent = saved
+      ? "Finance request saved locally. No payments, transfers, refunds or financial records have been accessed or changed."
+      : "Could not save the finance request.";
+  }
+}
+
+
+/* =========================================================
+   OWNER ADMINISTRATION
+========================================================= */
+
+function submitAdminInstruction() {
+  const description =
+    $("adminInstruction")?.value.trim() || "";
+
+  if (!description) {
+    if ($("adminTaskMessage")) {
+      $("adminTaskMessage").textContent =
+        "Enter the administration instruction first.";
+    }
+    return;
+  }
+
+  const saved = saveTask(
+    "Owner Administration",
+    description
+  );
+
+  if ($("adminTaskMessage")) {
+    $("adminTaskMessage").textContent = saved
+      ? "Owner instruction saved locally. No account, database or production setting has been changed."
+      : "Could not save the instruction.";
+  }
+}
+
+
+/* =========================================================
+   VOICE RECORDING — LOCAL BROWSER RECORDING
+========================================================= */
+
+async function toggleVoiceRecording() {
+  if (recordingInProgress && mediaRecorder) {
+    mediaRecorder.stop();
+    return;
+  }
+
+  if (microphoneRequestInProgress) return;
+
+  if (
+    !navigator.mediaDevices ||
+    !navigator.mediaDevices.getUserMedia
+  ) {
+    openAppModal(
+      "Microphone unavailable",
+      "This browser does not provide microphone recording. Try a supported browser and use a secure HTTPS connection."
+    );
+    return;
+  }
+
+  if (!window.MediaRecorder) {
+    openAppModal(
+      "Recording not supported",
+      "This browser does not support the audio recording feature required by 5H."
+    );
+    return;
+  }
+
+  microphoneRequestInProgress = true;
+
+  try {
+    mediaStream =
+      await navigator.mediaDevices.getUserMedia({
+        audio: true
+      });
+
+    recordingChunks = [];
+
+    mediaRecorder = new MediaRecorder(mediaStream);
+
+    mediaRecorder.ondataavailable = (event) => {
+      if (event.data && event.data.size > 0) {
+        recordingChunks.push(event.data);
+      }
+    };
+
+    mediaRecorder.onstop = () => {
+      const blob = new Blob(recordingChunks, {
+        type: mediaRecorder.mimeType || "audio/webm"
+      });
+
+      const audioUrl = URL.createObjectURL(blob);
+
+      addMessage(
+        "user",
+        "Voice note recorded locally. It has not been uploaded or transcribed.",
+        { audioUrl }
+      );
+
+      const player = $("voiceAudioPlayer");
+
+      if (player) {
+        player.src = audioUrl;
+        player.style.display = "block";
+      }
+
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(
+          (track) => track.stop()
+        );
+      }
+
+      mediaStream = null;
+      mediaRecorder = null;
+      recordingInProgress = false;
+      recordingChunks = [];
+
+      updateRecordingButtons(false);
+    };
+
+    mediaRecorder.start();
+    recordingInProgress = true;
+
+    updateRecordingButtons(true);
+
+  } catch (error) {
+    console.error("Microphone error:", error);
+
+    openAppModal(
+      "Microphone permission required",
+      "5H could not access your microphone. Check your browser permissions and allow microphone access."
+    );
+
+    if (mediaStream) {
+      mediaStream.getTracks().forEach(
+        (track) => track.stop()
+      );
+    }
+
+    mediaStream = null;
+
+  } finally {
+    microphoneRequestInProgress = false;
+  }
+}
+
+function updateRecordingButtons(isRecording) {
+  const chatButton = $("recordVoiceBtn");
+  const callButton = $("voiceMicButton");
+
+  if (chatButton) {
+    chatButton.textContent = isRecording
+      ? "Stop recording"
+      : "Record voice";
+  }
+
+  if (callButton) {
+    callButton.textContent = isRecording
+      ? "Stop recording"
+      : "Start recording";
+  }
+}
+
+
+/* =========================================================
+   SPEECH RECOGNITION — BROWSER SUPPORT REQUIRED
+========================================================= */
+
+function startSpeechRecognition(target = "chat") {
+  const SpeechRecognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    openAppModal(
+      "Speech recognition unavailable",
+      "This browser does not support built-in speech recognition. You can still record an audio voice note."
+    );
+    return;
+  }
+
+  if (speechRecognition) {
+    try {
+      speechRecognition.stop();
+    } catch (error) {}
+  }
+
+  speechTarget = target;
+
+  speechRecognition = new SpeechRecognition();
+  speechRecognition.continuous = true;
+  speechRecognition.interimResults = true;
+  speechRecognition.lang =
+    navigator.language || "en-US";
+
+  speechRecognition.onresult = (event) => {
+    let finalText = "";
+    let interimText = "";
+
+    for (
+      let i = event.resultIndex;
+      i < event.results.length;
+      i++
+    ) {
+      const transcript =
+        event.results[i][0].transcript;
+
+      if (event.results[i].isFinal) {
+        finalText += transcript + " ";
+      } else {
+        interimText += transcript;
+      }
+    }
+
+    if (target === "chat") {
+      const input = $("messageInput");
+
+      if (input && finalText) {
+        input.value =
+          (input.value + " " + finalText).trim();
+      }
+    }
+
+    if (target === "voice") {
+      const transcript = $("voiceTranscript");
+
+      if (transcript && finalText) {
+        transcript.textContent += finalText;
+      }
+    }
+
+    if (target === "call") {
+      const transcript = $("callTranscript");
+
+      if (transcript && finalText) {
+        transcript.textContent += finalText;
+      }
+    }
+
+    const status = $("voiceStatus");
+
+    if (status && interimText) {
+      status.textContent =
+        "Listening: " + interimText;
+    }
+  };
+
+  speechRecognition.onerror = (event) => {
+    console.warn(
+      "Speech recognition error:",
+      event.error
+    );
+
+    const status = $("voiceStatus");
+
+    if (status) {
+      status.textContent =
+        "Speech recognition stopped: " + event.error;
+    }
+  };
+
+  speechRecognition.onend = () => {
+    const status = $("voiceStatus");
+
+    if (status) {
+      status.textContent =
+        "Speech recognition stopped.";
+    }
+  };
+
+  try {
+    speechRecognition.start();
+
+    const status = $("voiceStatus");
+
+    if (status) {
+      status.textContent = "Listening...";
+    }
+
+  } catch (error) {
+    openAppModal(
+      "Could not start speech recognition",
+      "The browser could not start speech recognition. Check microphone permission and try again."
+    );
+  }
+}
+
+function stopSpeechRecognition() {
+  if (speechRecognition) {
+    try {
+      speechRecognition.stop();
+    } catch (error) {}
+
+    speechRecognition = null;
+  }
+
+  if ($("voiceStatus")) {
+    $("voiceStatus").textContent =
+      "Speech recognition stopped.";
+  }
+}
+
+
+/* =========================================================
+   VOICE CALL INTERFACE
+========================================================= */
+
+function openVoiceCall() {
+  const modal = $("voiceCallModal");
+
+  if (modal) {
+    modal.classList.add("show");
+    modal.setAttribute("aria-hidden", "false");
+  }
+
+  if ($("voiceCallStatus")) {
+    $("voiceCallStatus").textContent =
+      "Voice interface ready. Live AI calling is not connected yet.";
+  }
+
+  if ($("callTranscript")) {
+    $("callTranscript").textContent =
+      "Your speech transcript will appear here when browser speech recognition is started.";
+  }
+}
+
+function closeVoiceCall() {
+  stopSpeechRecognition();
+
+  const modal = $("voiceCallModal");
+
+  if (modal) {
+    modal.classList.remove("show");
+    modal.setAttribute("aria-hidden", "true");
+  }
+}
+
+
+/* =========================================================
+   SETTINGS
+========================================================= */
+
+function saveSettings() {
+  const settings = {
+    displayName:
+      $("displayName")?.value.trim() || "",
+
+    workspaceMode:
+      $("workspaceMode")?.value || "Private",
+
+    savedAt: new Date().toISOString()
+  };
+
+  if (!writeStorage(STORAGE.settings, settings)) {
+    if ($("settingsMessage")) {
+      $("settingsMessage").textContent =
+        "Settings could not be saved in this browser.";
+    }
+    return;
+  }
+
+  if ($("settingsMessage")) {
+    $("settingsMessage").textContent =
+      "Settings saved in this browser only.";
+  }
+}
+
+function loadSettings() {
+  const settings = readStorage(
+    STORAGE.settings,
+    {}
+  );
+
+  if ($("displayName") && settings.displayName) {
+    $("displayName").value =
+      settings.displayName;
+  }
+
+  if (
+    $("workspaceMode") &&
+    settings.workspaceMode
+  ) {
+    $("workspaceMode").value =
+      settings.workspaceMode;
+  }
+}
+
+
+/* =========================================================
+   CLEAR LOCAL WORKSPACE DATA
+========================================================= */
+
+function showClearDataConfirmation() {
+  const modal = $("appModal");
+  const body = $("appModalBody");
+
+  if (!modal || !body) return;
+
+  if ($("appModalTitle")) {
+    $("appModalTitle").textContent =
+      "Clear local workspace data?";
+  }
+
+  body.replaceChildren();
+
+  const warning = document.createElement("p");
+
+  warning.textContent =
+    "This will delete the conversations, project briefs, task requests and settings saved by this 5H page in this browser. It will not delete external GitHub, Supabase, hosting or Flutterwave data.";
+
+  const confirmButton =
+    document.createElement("button");
+
+  confirmButton.type = "button";
+  confirmButton.className = "btn btn-danger";
+  confirmButton.textContent =
+    "Yes, clear local data";
+
+  confirmButton.addEventListener(
+    "click",
+    clearLocalWorkspaceData
+  );
+
+  const cancelButton =
+    document.createElement("button");
+
+  cancelButton.type = "button";
+  cancelButton.className = "btn";
+  cancelButton.textContent = "Cancel";
+  cancelButton.style.marginLeft = "8px";
+
+  cancelButton.addEventListener(
+    "click",
+    closeAppModal
+  );
+
+  body.appendChild(warning);
+  body.appendChild(confirmButton);
+  body.appendChild(cancelButton);
+
+  modal.classList.add("show");
+  modal.setAttribute("aria-hidden", "false");
+}
+
+function clearLocalWorkspaceData() {
+  Object.values(STORAGE).forEach((key) => {
+    try {
+      localStorage.removeItem(key);
+    } catch (error) {
+      console.warn(
+        "Could not clear:",
+        key,
+        error
+      );
+    }
+  });
+
+  currentSession = {
+    id: String(Date.now()),
+    title: "New conversation",
+    updatedAt: new Date().toISOString(),
+    messages: []
+  };
+
+  selectedChatFiles = [];
+  selectedBusinessFiles = [];
+  selectedGeneralFiles = [];
+
+  renderCurrentMessages();
+  refreshHistory();
+  refreshClientProjectList();
+  clearBusinessForm();
+  clearGeneralFiles();
+
+  if ($("messageInput")) {
+    $("messageInput").value = "";
+  }
+
+  closeAppModal();
+
+  openAppModal(
+    "Local workspace cleared",
+    "The 5H data stored by this page in this browser has been cleared. External accounts and services have not been changed."
+  );
+}
+
+
+/* =========================================================
+   INITIALISE APPLICATION
+========================================================= */
+
+document.addEventListener(
+  "DOMContentLoaded",
+  initApp
+);
+
+function initApp() {
+
+  document
+    .querySelectorAll(".nav-button[data-page]")
+    .forEach((button) => {
+
+      button.addEventListener("click", () => {
+        showPage(button.dataset.page);
+      });
+
+    });
+
+  const messageInput = $("messageInput");
+
+  if (messageInput) {
+    messageInput.addEventListener(
+      "keydown",
+      (event) => {
+
+        if (
+          event.key === "Enter" &&
+          !event.shiftKey
+        ) {
+          event.preventDefault();
+          sendMessage();
+        }
+
+      }
+    );
+  }
+
+  if ($("globalConnection")) {
+    $("globalConnection").textContent =
+      "Backend not connected";
+  }
+
+  renderCurrentMessages();
+  refreshHistory();
+  refreshClientProjectList();
+  loadSettings();
+
+  if ($("page-chat")) {
+    showPage("chat");
+  }
+
+  console.log(
+    "5H Private AI frontend loaded."
+  );
+}
+
+
+/* =========================================================
+   END OF 5H PRIVATE AI FRONTEND
+========================================================= */
+
+</script>
+
+</body>
+</html>  

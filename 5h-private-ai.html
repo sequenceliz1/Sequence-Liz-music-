@@ -2638,4 +2638,487 @@ th {
 
 
       <!-- PART 5 CONTINUES HERE -->
-      
+            <!-- =================================
+           MESSAGE HISTORY
+      ================================== -->
+
+      <section class="page" id="page-history">
+
+        <div class="page-heading">
+
+          <h1>Message History</h1>
+
+          <p>
+            Review previous message sessions saved in this browser.
+            Start a new conversation whenever you need one.
+          </p>
+
+        </div>
+
+        <div class="card">
+
+          <h3>Previous Sessions</h3>
+
+          <p>
+            Your saved conversation sessions will appear here.
+          </p>
+
+          <div id="historyList">
+
+            <p class="form-help">
+              No previous sessions are displayed yet.
+            </p>
+
+          </div>
+
+          <div class="btn-row">
+
+            <button class="btn btn-primary"
+                    onclick="newChat()">
+              ＋ Start New Session
+            </button>
+
+            <button class="btn"
+                    onclick="refreshHistory()">
+              Refresh History
+            </button>
+
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <!-- =================================
+           VOICE COMPANION
+      ================================== -->
+
+      <section class="page" id="page-voice">
+
+        <div class="page-heading">
+
+          <h1>5H Voice Companion</h1>
+
+          <p>
+            A voice interaction workspace for speaking, recording
+            voice notes and viewing conversation transcripts.
+          </p>
+
+        </div>
+
+        <div class="card">
+
+          <div class="voice-panel">
+
+            <div class="avatar-row">
+
+              <div class="avatar-box">
+
+                <div class="avatar user">👤</div>
+
+                <div class="avatar-label">YOU</div>
+
+              </div>
+
+              <div style="font-size:22px;color:var(--muted)">⇄</div>
+
+              <div class="avatar-box">
+
+                <div class="avatar">5H</div>
+
+                <div class="avatar-label">5H AI</div>
+
+              </div>
+
+            </div>
+
+            <h3>Talk with 5H Private AI</h3>
+
+            <p>
+              Start a voice session when the required microphone
+              permission and voice services are available.
+            </p>
+
+            <div class="voice-orb">🎙️</div>
+
+            <div id="voiceStatus"
+                 style="color:var(--muted);font-size:12px">
+              Voice session not started.
+            </div>
+
+            <div class="btn-row"
+                 style="justify-content:center">
+
+              <button class="btn btn-primary"
+                      onclick="openVoiceCall()">
+                Start Voice Session
+              </button>
+
+              <button class="btn"
+                      onclick="startSpeechRecognition()">
+                Speech to Text
+              </button>
+
+              <button class="btn"
+                      onclick="stopSpeechRecognition()">
+                Stop Listening
+              </button>
+
+            </div>
+
+          </div>
+
+        </div>
+
+
+        <div class="card" style="margin-top:17px">
+
+          <h3>Voice Transcript</h3>
+
+          <p>
+            Recognised speech and voice-session messages can be
+            displayed here when supported by the browser.
+          </p>
+
+          <div id="voiceTranscript"
+               style="min-height:90px;padding:12px;background:#101722;border:1px solid var(--border);border-radius:10px;color:var(--muted);font-size:12px;line-height:1.7">
+            Your voice transcript will appear here.
+          </div>
+
+        </div>
+
+
+        <div class="notice">
+          Browser speech recognition and speech playback depend on
+          browser support and permissions. A genuine two-way live AI
+          voice conversation requires a connected real-time AI service
+          and secure backend. This interface alone cannot provide that.
+        </div>
+
+      </section>
+
+
+      <!-- =================================
+           SETTINGS AND SECURITY
+      ================================== -->
+
+      <section class="page" id="page-settings">
+
+        <div class="page-heading">
+
+          <h1>Settings & Security</h1>
+
+          <p>
+            Manage local interface preferences, review security
+            requirements and understand how project information
+            is handled.
+          </p>
+
+        </div>
+
+
+        <div class="card">
+
+          <h3>Workspace Preferences</h3>
+
+          <div class="form-group">
+
+            <label for="displayName">
+              Display Name
+            </label>
+
+            <input
+              class="form-control"
+              id="displayName"
+              type="text"
+              placeholder="Enter your preferred display name"
+            >
+
+          </div>
+
+
+          <div class="form-group">
+
+            <label for="workspaceMode">
+              Workspace Mode
+            </label>
+
+            <select class="form-control" id="workspaceMode">
+
+              <option value="private">
+                Private Owner Workspace
+              </option>
+
+              <option value="client">
+                Client Project Workspace
+              </option>
+
+              <option value="companion">
+                Companion Interface
+              </option>
+
+            </select>
+
+          </div>
+
+
+          <div class="btn-row">
+
+            <button class="btn btn-primary"
+                    onclick="saveSettings()">
+              Save Preferences
+            </button>
+
+          </div>
+
+          <div id="settingsMessage"
+               class="form-help"></div>
+
+        </div>
+
+
+        <div class="card" style="margin-top:17px">
+
+          <h3>Security Requirements</h3>
+
+          <ul style="color:var(--muted);font-size:12px;line-height:2">
+
+            <li>Use secure authentication for owner and client accounts.</li>
+
+            <li>Never store API secret keys in frontend JavaScript.</li>
+
+            <li>Use server-side permission checks for sensitive operations.</li>
+
+            <li>Keep client projects and their credentials isolated.</li>
+
+            <li>Use HTTPS for all production connections.</li>
+
+            <li>Require additional verification for financial operations.</li>
+
+            <li>Keep backups before production code or database changes.</li>
+
+            <li>Maintain records of important administrative operations.</li>
+
+          </ul>
+
+        </div>
+
+
+        <div class="card" style="margin-top:17px">
+
+          <h3>Data and Storage Information</h3>
+
+          <p>
+            This initial frontend uses browser storage for selected
+            workspace information. Browser storage is not a secure
+            replacement for a protected production database.
+          </p>
+
+          <div class="notice">
+            Do not use this prototype to store confidential client
+            information, passwords, payment secrets or private API keys.
+            A secure backend and access-control system must be configured
+            before handling sensitive production information.
+          </div>
+
+          <button class="btn btn-danger"
+                  onclick="showClearDataConfirmation()">
+            Clear Local Workspace Data
+          </button>
+
+        </div>
+
+      </section>
+
+
+      <!-- =================================
+           GENERAL INFORMATION MODAL
+      ================================== -->
+
+      <div class="modal-backdrop" id="appModal"
+           role="dialog"
+           aria-modal="true"
+           aria-labelledby="appModalTitle"
+           onclick="closeModalFromBackdrop(event)">
+
+        <div class="modal">
+
+          <div class="modal-header">
+
+            <h2 id="appModalTitle">
+              5H Private AI
+            </h2>
+
+            <button class="modal-close"
+                    type="button"
+                    aria-label="Close"
+                    onclick="closeAppModal()">
+              ×
+            </button>
+
+          </div>
+
+          <div id="appModalBody"
+               style="font-size:13px;line-height:1.7;color:#cbd3df">
+
+            Information will appear here.
+
+          </div>
+
+          <div class="btn-row"
+               style="justify-content:flex-end">
+
+            <button class="btn btn-primary"
+                    type="button"
+                    onclick="closeAppModal()">
+              Close
+            </button>
+
+          </div>
+
+        </div>
+
+      </div>
+
+
+      <!-- =================================
+           LIVE VOICE SESSION MODAL
+      ================================== -->
+
+      <div class="modal-backdrop" id="voiceCallModal"
+           role="dialog"
+           aria-modal="true"
+           aria-labelledby="voiceCallTitle">
+
+        <div class="modal">
+
+          <div class="modal-header">
+
+            <h2 id="voiceCallTitle">
+              5H Voice Session
+            </h2>
+
+            <button class="modal-close"
+                    type="button"
+                    aria-label="Close voice session"
+                    onclick="closeVoiceCall()">
+              ×
+            </button>
+
+          </div>
+
+
+          <div class="voice-panel">
+
+            <div class="avatar-row">
+
+              <div class="avatar-box">
+
+                <div class="avatar user"
+                     id="userVoiceAvatar">
+                  👤
+                </div>
+
+                <div class="avatar-label">YOU</div>
+
+              </div>
+
+              <div style="font-size:22px;color:var(--muted)">⇄</div>
+
+              <div class="avatar-box">
+
+                <div class="avatar"
+                     id="fiveHVoiceAvatar">
+                  5H
+                </div>
+
+                <div class="avatar-label">5H PRIVATE AI</div>
+
+              </div>
+
+            </div>
+
+
+            <div id="voiceCallStatus"
+                 style="font-size:12px;color:var(--warning);margin:15px 0">
+              Voice service not connected.
+            </div>
+
+
+            <div class="notice">
+              This is the voice-session interface. A real live AI call
+              will become available after connecting a compatible
+              real-time voice provider and secure backend.
+            </div>
+
+
+            <div class="btn-row"
+                 style="justify-content:center">
+
+              <button class="btn btn-success"
+                      id="voiceMicButton"
+                      onclick="toggleVoiceRecording()">
+                🎙 Record Voice Note
+              </button>
+
+              <button class="btn"
+                      onclick="startSpeechRecognition()">
+                Start Speech Recognition
+              </button>
+
+              <button class="btn"
+                      onclick="stopSpeechRecognition()">
+                Stop Listening
+              </button>
+
+            </div>
+
+
+            <div class="form-group"
+                 style="text-align:left">
+
+              <label>Live Transcript</label>
+
+              <div id="callTranscript"
+                   style="min-height:85px;padding:12px;background:#101722;border:1px solid var(--border);border-radius:10px;color:var(--muted);font-size:12px;line-height:1.7">
+                Your voice transcript will appear here.
+              </div>
+
+            </div>
+
+
+            <button class="btn btn-danger"
+                    onclick="closeVoiceCall()">
+              End Voice Session
+            </button>
+
+          </div>
+
+        </div>
+
+      </div>
+
+
+      <!-- =================================
+           HIDDEN AUDIO PLAYER
+      ================================== -->
+
+      <audio id="voiceAudioPlayer"
+             controls
+             style="display:none;width:100%">
+      </audio>
+
+
+    </div>
+    <!-- END OF MAIN CONTENT AREA -->
+
+  </main>
+  <!-- END OF MAIN APPLICATION -->
+
+</div>
+<!-- END OF APP -->
+
+
+<!-- PART 6 CONTINUES HERE -->
+  

@@ -835,4 +835,439 @@ th {
     <div class="content">
 
 <!-- PART 2 CONTINUES HERE -->
+       <!-- ==============================
+           AI ASSISTANT / CHAT SESSION
+      =============================== -->
+
+      <section class="page active" id="page-chat">
+
+        <div class="chat-layout">
+
+          <div class="chat-welcome" id="chatWelcome">
+
+            <div class="avatar-row">
+
+              <div class="avatar-box">
+                <div class="avatar user">👤</div>
+                <div class="avatar-label">YOU</div>
+              </div>
+
+              <div style="color:var(--muted);font-size:20px">＋</div>
+
+              <div class="avatar-box">
+                <div class="avatar">5H</div>
+                <div class="avatar-label">5H PRIVATE AI</div>
+              </div>
+
+            </div>
+
+            <h1>Welcome to 5H Private AI</h1>
+
+            <p>
+              Your private workspace for AI assistance, business website
+              development, project management and SEQUENCE LIZ MUSIC
+              operations.
+            </p>
+
+            <div class="notice">
+              Your workspace interface is ready. AI model access and
+              external account operations must be securely connected
+              through a backend before they can operate.
+            </div>
+
+          </div>
+
+          <div class="chat-messages" id="chatMessages"
+               aria-live="polite"></div>
+
+          <div class="chat-composer">
+
+            <textarea
+              id="messageInput"
+              placeholder="Message 5H Private AI..."
+              aria-label="Write a message"
+            ></textarea>
+
+            <div class="composer-actions">
+
+              <div class="composer-tools">
+
+                <button class="tool-button"
+                        onclick="document.getElementById('chatFileInput').click()">
+                  📎 File
+                </button>
+
+                <button class="tool-button"
+                        onclick="document.getElementById('chatImageInput').click()">
+                  🖼 Picture
+                </button>
+
+                <button class="tool-button"
+                        onclick="document.getElementById('chatVideoInput').click()">
+                  🎬 Video
+                </button>
+
+                <button class="tool-button"
+                        onclick="document.getElementById('chatAudioInput').click()">
+                  🎵 Music
+                </button>
+
+                <button class="tool-button" id="recordVoiceBtn"
+                        onclick="toggleVoiceRecording()">
+                  🎙 Voice note
+                </button>
+
+                <button class="tool-button"
+                        onclick="openVoiceCall()">
+                  ☎ Voice call
+                </button>
+
+              </div>
+
+              <button class="btn btn-primary"
+                      onclick="sendMessage()">
+                Send ➤
+              </button>
+
+            </div>
+
+            <div id="selectedFiles"
+                 style="font-size:11px;color:var(--muted);margin-top:9px">
+            </div>
+
+          </div>
+
+          <input type="file" id="chatFileInput" hidden multiple
+                 onchange="handleSelectedFiles(this.files)">
+
+          <input type="file" id="chatImageInput" hidden multiple
+                 accept="image/*"
+                 onchange="handleSelectedFiles(this.files)">
+
+          <input type="file" id="chatVideoInput" hidden multiple
+                 accept="video/*"
+                 onchange="handleSelectedFiles(this.files)">
+
+          <input type="file" id="chatAudioInput" hidden multiple
+                 accept="audio/*"
+                 onchange="handleSelectedFiles(this.files)">
+
+        </div>
+
+      </section>
+
+
+      <!-- ==============================
+           BUSINESS WEBSITE DEVELOPMENT
+      =============================== -->
+
+      <section class="page" id="page-business">
+
+        <div class="page-heading">
+          <h1>Business Website Studio</h1>
+          <p>
+            Plan, design, build, test and prepare websites for businesses
+            and individual clients.
+          </p>
+        </div>
+
+        <div class="notice">
+          Each client project should have its own authorised repository,
+          database, hosting account and securely separated credentials.
+          This interface does not access those accounts until integrations
+          are configured.
+        </div>
+
+        <div class="card-grid">
+
+          <div class="card feature-card">
+
+            <div class="card-icon">🌐</div>
+
+            <h3>Create a Business Website</h3>
+
+            <p>
+              Start a new website project. Describe the business,
+              required pages, features and preferred design.
+            </p>
+
+            <button class="btn btn-primary"
+                    onclick="showPage('business')">
+              Start Website Project
+            </button>
+
+          </div>
+
+          <div class="card">
+
+            <div class="card-icon">📹</div>
+
+            <h3>Reference Video & Design</h3>
+
+            <p>
+              Select screen recordings, pictures, documents or audio
+              references to include in your project brief.
+            </p>
+
+            <button class="btn"
+                    onclick="document.getElementById('businessReferenceFiles').click()">
+              Select Reference Files
+            </button>
+
+            <input type="file" id="businessReferenceFiles"
+                   hidden multiple
+                   accept="image/*,video/*,audio/*,.pdf,.doc,.docx"
+                   onchange="handleBusinessFiles(this.files)">
+
+            <div id="businessFileList"
+                 class="form-help">
+              No reference files selected.
+            </div>
+
+          </div>
+
+        </div>
+
+        <div class="card" style="margin-top:17px">
+
+          <h3>New Website Project Brief</h3>
+
+          <div class="form-group">
+            <label for="businessClientName">Client or Business Name</label>
+            <input class="form-control" id="businessClientName"
+                   placeholder="Enter the business or client's name">
+          </div>
+
+          <div class="form-group">
+            <label for="businessProjectName">Website Project Name</label>
+            <input class="form-control" id="businessProjectName"
+                   placeholder="Example: Business Online Store">
+          </div>
+
+          <div class="form-group">
+            <label for="businessCategory">Business Category</label>
+            <select class="form-control" id="businessCategory">
+              <option value="">Select a category</option>
+              <option>Music and Entertainment</option>
+              <option>Online Store / E-commerce</option>
+              <option>Education</option>
+              <option>Real Estate</option>
+              <option>Restaurant and Hospitality</option>
+              <option>Health and Wellness</option>
+              <option>Professional Services</option>
+              <option>News and Media</option>
+              <option>Community and Social Platform</option>
+              <option>Other</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="businessDescription">Describe the Website</label>
+            <textarea class="form-control"
+                      id="businessDescription"
+                      placeholder="Explain what the website should do, who will use it and what problem it should solve."></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="businessPages">Required Pages and Features</label>
+            <textarea class="form-control"
+                      id="businessPages"
+                      placeholder="Example: Home, About, Services, Contact, Login, Dashboard, Payments..."></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="businessRules">Business Rules and Workflows</label>
+            <textarea class="form-control"
+                      id="businessRules"
+                      placeholder="Describe registration rules, customer journeys, payments, permissions and other requirements."></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="businessIntegrations">Required Integrations</label>
+            <textarea class="form-control"
+                      id="businessIntegrations"
+                      placeholder="Example: Payment provider, database, email, hosting, AI services..."></textarea>
+          </div>
+
+          <div class="btn-row">
+
+            <button class="btn btn-primary"
+                    onclick="saveBusinessProject()">
+              Save Project Brief
+            </button>
+
+            <button class="btn"
+                    onclick="clearBusinessForm()">
+              Clear Form
+            </button>
+
+          </div>
+
+          <div id="businessSaveMessage"
+               class="form-help"></div>
+
+        </div>
+
+        <div class="card" style="margin-top:17px">
+
+          <h3>Website Development Process</h3>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Stage</th>
+                  <th>Purpose</th>
+                  <th>Approval</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                <tr>
+                  <td>1. Requirements</td>
+                  <td>Understand the business and project requirements.</td>
+                  <td>Client review</td>
+                </tr>
+
+                <tr>
+                  <td>2. Design</td>
+                  <td>Prepare the website layout and user experience.</td>
+                  <td>Design approval</td>
+                </tr>
+
+                <tr>
+                  <td>3. Development</td>
+                  <td>Build frontend and backend features.</td>
+                  <td>Development review</td>
+                </tr>
+
+                <tr>
+                  <td>4. Testing</td>
+                  <td>Test functionality, security and mobile display.</td>
+                  <td>Testing approval</td>
+                </tr>
+
+                <tr>
+                  <td>5. Deployment</td>
+                  <td>Publish to the client's authorised hosting account.</td>
+                  <td>Owner approval</td>
+                </tr>
+
+                <tr>
+                  <td>6. Handover</td>
+                  <td>Provide access, documentation and support details.</td>
+                  <td>Client acceptance</td>
+                </tr>
+              </tbody>
+
+            </table>
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <!-- ==============================
+           CLIENT PROJECT MANAGEMENT
+      =============================== -->
+
+      <section class="page" id="page-clients">
+
+        <div class="page-heading">
+          <h1>Client Management Centre</h1>
+
+          <p>
+            Organise separate client projects, monitor development
+            progress and manage client reviews and approvals.
+          </p>
+        </div>
+
+        <div class="card-grid">
+
+          <div class="card">
+            <div class="card-icon">👥</div>
+            <h3>Client Registration</h3>
+
+            <p>
+              Prepare a secure client registration and email-verification
+              workflow. Clients must create their own passwords.
+            </p>
+
+            <span class="connection-state">
+              Authentication setup required
+            </span>
+          </div>
+
+          <div class="card">
+            <div class="card-icon">📁</div>
+            <h3>Separate Client Projects</h3>
+
+            <p>
+              Keep each client's project information, files,
+              development history and access permissions separate.
+            </p>
+
+            <span class="connection-state">
+              Project workspace setup required
+            </span>
+          </div>
+
+          <div class="card">
+            <div class="card-icon">🔍</div>
+            <h3>Client Website Review</h3>
+
+            <p>
+              Allow clients to inspect website previews, report problems
+              and request revisions before final approval.
+            </p>
+
+            <span class="connection-state">
+              Review system setup required
+            </span>
+          </div>
+
+          <div class="card">
+            <div class="card-icon">✅</div>
+            <h3>Approval and Handover</h3>
+
+            <p>
+              Record client approval, prepare website access and
+              document the final project handover.
+            </p>
+
+            <span class="connection-state">
+              Approval workflow setup required
+            </span>
+          </div>
+
+        </div>
+
+        <div class="card" style="margin-top:17px">
+
+          <h3>Client Project Register</h3>
+
+          <p>
+            Projects saved in this initial interface are stored locally
+            in this browser. A secure database is required for shared
+            access across devices and users.
+          </p>
+
+          <div id="clientProjectList">
+            <p class="form-help">No client projects are displayed yet.</p>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-primary"
+                    onclick="showPage('business')">
+              ＋ Create Client Project
+            </button>
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <!-- PART 3 CONTINUES HERE -->
       
